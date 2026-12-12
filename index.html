@@ -469,12 +469,52 @@ for(const x of[.8,2.2])add(new THREE.BoxGeometry(.08,.44,.4),dark,x,.22,6.15);
 
 const fireP=V(-2.6,0,2.6);
 for(let i=0;i<11;i++){const a=i/11*PI*2;add(new THREE.DodecahedronGeometry(.14+R()*.05,1),M(0x757977,{map:rockTex,bumpMap:rockTex,bumpScale:.03,roughness:.92}),fireP.x+Math.cos(a)*.56,.08,fireP.z+Math.sin(a)*.56,{ry:R()*3})}
-for(let i=0;i<4;i++){const l=add(new THREE.CylinderGeometry(.06,.06,.74,8),dark,fireP.x,.12,fireP.z);l.rotation.set(PI/2,0,i/4*PI);l.rotation.order='YXZ';l.rotation.y=i/4*PI}
-add(new THREE.CylinderGeometry(.33,.37,.04,16),M(0x3a1c0e,{emissive:0xff5a14,emissiveIntensity:.75,roughness:.9}),fireP.x,.04,fireP.z,{cast:false});
+for(let i=0;i<4;i++){const l=add(new THREE.CylinderGeometry(.06,.07,.74,8),M(0x2a1a10,{roughness:1,emissive:0x5a1804,emissiveIntensity:.35}),fireP.x,.12,fireP.z);l.rotation.set(PI/2,0,i/4*PI);l.rotation.order='YXZ';l.rotation.y=i/4*PI}
+/* ---------- campfire: GPU particle flames, sparks, smoke, glowing coals, flickering shadow light ---------- */
+const fireTex=(()=>{const c=document.createElement('canvas');c.width=c.height=64;const x=c.getContext('2d');x.translate(32,40);x.scale(.62,1);const g=x.createRadialGradient(0,0,0,0,0,30);g.addColorStop(0,'rgba(255,255,255,1)');g.addColorStop(.45,'rgba(255,255,255,.55)');g.addColorStop(1,'rgba(255,255,255,0)');x.fillStyle=g;x.beginPath();x.arc(0,0,30,0,PI*2);x.fill();return new THREE.CanvasTexture(c)})();
+const softTex=(()=>{const c=document.createElement('canvas');c.width=c.height=64;const x=c.getContext('2d');const g=x.createRadialGradient(32,32,0,32,32,32);g.addColorStop(0,'rgba(255,255,255,1)');g.addColorStop(.35,'rgba(255,255,255,.5)');g.addColorStop(1,'rgba(255,255,255,0)');x.fillStyle=g;x.fillRect(0,0,64,64);return new THREE.CanvasTexture(c)})();
+const coalTex=(()=>{const c=document.createElement('canvas');c.width=c.height=128;const x=c.getContext('2d');x.fillStyle='#000';x.fillRect(0,0,128,128);
+ for(let i=0;i<160;i++){const px=R()*128,py=R()*128,r=3+R()*10;const g=x.createRadialGradient(px,py,0,px,py,r);g.addColorStop(0,`rgba(255,${120+R()*100|0},40,${.5+R()*.5})`);g.addColorStop(1,'rgba(0,0,0,0)');x.fillStyle=g;x.beginPath();x.arc(px,py,r,0,PI*2);x.fill()}
+ const t=new THREE.CanvasTexture(c);t.colorSpace=THREE.SRGBColorSpace;return t})();
+const fireU={uTime:{value:0},uScale:{value:400},uAlpha:{value:1}};
+const FIRE_VS=`uniform float uTime;uniform float uScale;uniform float uSize;uniform float uHeight;uniform float uSpeed;uniform float uSpread;uniform float uKind;
+attribute float seed;varying float vLife;varying float vSeed;
+float h1(float n){return fract(sin(n)*43758.5453);}
+void main(){float sp=uSpeed*(.7+.6*h1(seed*3.1));float life=fract(uTime*sp+seed);vLife=life;vSeed=seed;
+ float ang=h1(seed*7.7)*6.2832,rad=uSpread*sqrt(h1(seed*5.3));vec3 p=vec3(cos(ang)*rad,0.,sin(ang)*rad);float sz;
+ if(uKind<.5){p.xz*=(1.-life*.8);p.y=life*uHeight*(.55+.7*h1(seed*2.3));p.x+=sin(uTime*7.+seed*20.)*.035*life;p.z+=cos(uTime*6.3+seed*13.)*.035*life;sz=uSize*(1.-life*.65)*(.7+.6*h1(seed*1.7));}
+ else if(uKind<1.5){p*=.5;p.y=.1+life*uHeight*(.6+.8*h1(seed*8.1));p.x+=sin(life*6.+seed*30.)*.22*life+(h1(seed*9.1)-.5)*life*.7+life*.25;p.z+=cos(life*5.+seed*17.)*.22*life+(h1(seed*4.7)-.5)*life*.7;sz=uSize*(.6+.8*h1(seed*6.6));}
+ else{p.y=.45+life*uHeight;p.x+=life*life*.9+sin(seed*11.+uTime*.3)*.25*life;p.z+=life*.35*cos(seed*7.);sz=uSize*(.35+life*1.7);}
+ vec4 mv=modelViewMatrix*vec4(p,1.);gl_PointSize=sz*uScale*projectionMatrix[1][1]/-mv.z;gl_Position=projectionMatrix*mv;}`;
+const FIRE_FS=`uniform float uKind;uniform float uAlpha;uniform sampler2D uTex;varying float vLife;varying float vSeed;
+void main(){vec2 uv=vec2(gl_PointCoord.x,1.-gl_PointCoord.y);float a=texture2D(uTex,uv).a;vec3 c;
+ if(uKind<.5){vec3 c1=vec3(1.,.9,.62)*2.1,c2=vec3(1.,.48,.1)*1.7,c3=vec3(.6,.1,.02)*.9;c=vLife<.3?mix(c1,c2,vLife/.3):mix(c2,c3,(vLife-.3)/.7);a*=smoothstep(0.,.07,vLife)*(1.-smoothstep(.5,1.,vLife))*.5;}
+ else if(uKind<1.5){c=vec3(1.,.62,.22)*5.;a*=(1.-vLife)*(.55+.45*sin(vLife*45.+vSeed*120.));}
+ else{c=vec3(.3,.29,.28);a*=smoothstep(0.,.25,vLife)*(1.-vLife)*.28;}
+ gl_FragColor=vec4(c,a*uAlpha);
+ #include <colorspace_fragment>
+}`;
+function firePoints(n,kind,size,height,speed,spread,tex,blend){
+ const g=new THREE.BufferGeometry(),seed=new Float32Array(n);for(let i=0;i<n;i++)seed[i]=i/n+R()*.37;
+ g.setAttribute('position',new THREE.BufferAttribute(new Float32Array(n*3),3));g.setAttribute('seed',new THREE.BufferAttribute(seed,1));g.boundingSphere=new THREE.Sphere(V(0,1.5,0),4);
+ const m=new THREE.ShaderMaterial({uniforms:{uTime:fireU.uTime,uScale:fireU.uScale,uAlpha:fireU.uAlpha,uKind:{value:kind},uSize:{value:size},uHeight:{value:height},uSpeed:{value:speed},uSpread:{value:spread},uTex:{value:tex}},
+  vertexShader:FIRE_VS,fragmentShader:FIRE_FS,transparent:true,depthWrite:false,blending:blend});
+ const p=new THREE.Points(g,m);p.frustumCulled=false;return p;
+}
 const flame=new THREE.Group();flame.position.copy(fireP);scene.add(flame);
-const fl1=add(new THREE.ConeGeometry(.22,.64,10),new THREE.MeshBasicMaterial({color:0xff9d2e,transparent:true,opacity:.9}),0,.38,0,{cast:false,to:flame});
-const fl2=add(new THREE.ConeGeometry(.12,.44,10),new THREE.MeshBasicMaterial({color:0xfff2a6}),0,.3,0,{cast:false,to:flame});
-const fireL=new THREE.PointLight(0xff8a3a,0,12,2);fireL.position.set(fireP.x,.85,fireP.z);scene.add(fireL);
+const smokeP=firePoints(HI?40:18,2,.55,2.6,.09,.12,softTex,THREE.NormalBlending);smokeP.renderOrder=2;flame.add(smokeP);
+const flameP=firePoints(HI?130:60,0,.25,.85,.95,.2,fireTex,THREE.AdditiveBlending);flameP.renderOrder=3;flame.add(flameP);
+const sparkP=firePoints(HI?45:20,1,.035,2.2,.32,.15,softTex,THREE.AdditiveBlending);sparkP.renderOrder=4;flame.add(sparkP);
+const glowMat=new THREE.MeshBasicMaterial({map:softTex,color:0xff6a1a,transparent:true,depthWrite:false,blending:THREE.AdditiveBlending,opacity:.5});
+const fireGlow=new THREE.Mesh(new THREE.CircleGeometry(1.9,32).rotateX(-PI/2),glowMat);fireGlow.position.y=.025;fireGlow.renderOrder=1;flame.add(fireGlow);
+const coalMat=new THREE.MeshStandardMaterial({color:0x1a0c06,emissive:0xff5a18,emissiveMap:coalTex,emissiveIntensity:1.4,roughness:1});
+add(new THREE.CylinderGeometry(.34,.38,.05,24),coalMat,fireP.x,.04,fireP.z,{cast:false});
+const fireL=new THREE.PointLight(0xff8a3a,0,13,2);fireL.position.set(fireP.x,.75,fireP.z);
+if(HI){fireL.castShadow=true;fireL.shadow.mapSize.set(512,512);fireL.shadow.camera.near=.15;fireL.shadow.camera.far=13;fireL.shadow.bias=-.004;fireL.shadow.radius=4}
+scene.add(fireL);
+const lampHalo=new THREE.Sprite(new THREE.SpriteMaterial({map:softTex,color:0xffb050,transparent:true,depthWrite:false,blending:THREE.AdditiveBlending,opacity:0}));lampHalo.scale.set(1.3,1.3,1);
+lampHalo.position.copy(lamp.position);scene.add(lampHalo);
+const fireScale=()=>{fireU.uScale.value=renderer.domElement.height*.5};fireScale();addEventListener('resize',fireScale);
 const logSeat=add(new THREE.CylinderGeometry(.2,.2,1.3,12),wood,-2.6,.2,3.8);logSeat.rotation.z=PI/2;
 
 const blobC=document.createElement('canvas');blobC.width=blobC.height=128;const bx=blobC.getContext('2d');
@@ -1268,9 +1308,11 @@ function env(t){
  terrU.time.value=t;grassU.time.value=t;
  if(bloom)bloom.strength=night?.55:.2;
  if(Math.abs(h-lastEnvH)>.2&&performance.now()-lastEnvT>800){updateEnv();lastEnvH=h;lastEnvT=performance.now()}
- const lit=h>=17.5||h<1||act.k==='fire';flame.visible=lit;
- const fk=.8+Math.sin(t*13)*.1+Math.sin(t*7.3)*.1;fireL.intensity=lit?(night?14:6)*fk:0;flame.scale.set(1,fk,1);
- const lampOn=h>=18||h<6.5;lampL.intensity=lampOn?6:0;inL.intensity=lampOn?2.5:0;lamp.material.emissiveIntensity=lampOn?2:0;
+ const lit=h>=17.5||h<1||act.k==='fire';flame.visible=lit;fireU.uTime.value=t;
+ const fk=.78+.12*Math.sin(t*11.3)+.07*Math.sin(t*23.7+1.3)+.06*Math.sin(t*5.1+.4)+.04*Math.sin(t*37.1);
+ fireL.intensity=lit?(night?9:4)*fk:0;fireL.color.setRGB(1,.48+.1*fk,.18+.06*fk);fireL.position.set(fireP.x+Math.sin(t*9.1)*.04,.75+Math.sin(t*13.7)*.05,fireP.z+Math.cos(t*8.3)*.04);
+ glowMat.opacity=(night?.6:.25)*fk;coalMat.emissiveIntensity=lit?1.0+.6*fk:.2;if(HI&&fireL.castShadow!==lit)fireL.castShadow=lit;
+ const lampOn=h>=18||h<6.5;lampL.intensity=lampOn?6:0;inL.intensity=lampOn?2.5:0;lamp.material.emissiveIntensity=lampOn?2:0;lampHalo.material.opacity=lampOn?.5+.04*Math.sin(t*3.1):0;
  winPaneMat.emissiveIntensity=lampOn?1.15:0;
  for(let ci=0;ci<palmCrowns.length;ci++){
   palmCrowns[ci].rotation.z=Math.sin(t*1.1+ci)*.045;
