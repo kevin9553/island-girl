@@ -8,10 +8,6 @@
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Huninn&family=Noto+Sans+TC:wght@400;600&display=swap" rel="stylesheet">
 <style>
-/* VOICE warm, lazy island afternoon IDEA a little diorama you peek into
-   PICTURE the 3D island fills the screen; UI floats like driftwood signs
-   COLOUR lagoon teal, sand, coral accent TYPE Huninn rounded titles, Noto Sans TC
-   LAYOUT status top-left, needs top-right, actions along the bottom, chat as side sheet */
 :root{color-scheme:light dark;--panel:light-dark(rgba(255,251,242,.9),rgba(10,26,34,.86));--ink:light-dark(#1d2a30,#eef0e8);--soft:light-dark(#5b6b6e,#a9b8b8);--accent:#ff6f59;--sea:#0e8a94;--line:light-dark(rgba(29,42,48,.12),rgba(255,255,255,.12))}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
@@ -90,6 +86,9 @@ button:focus-visible,input:focus-visible{outline:3px solid var(--accent);outline
 .seg{display:flex;gap:6px;flex-wrap:wrap}.seg button{min-height:44px;padding:0 14px;border:1px solid var(--line);border-radius:12px;background:transparent;cursor:pointer}
 .seg button.on{background:var(--sea);border-color:var(--sea);color:#fff}
 .row input[type=text]{width:100%;min-height:44px;font-size:16px;border:1px solid var(--line);border-radius:12px;padding:0 12px;background:transparent}
+.slider-box{display:flex;align-items:center;gap:10px}
+.slider-box input[type=range]{flex:1;accent-color:var(--sea);cursor:pointer}
+.slider-val{min-width:3.2em;text-align:right;font-variant-numeric:tabular-nums;font-weight:600;color:var(--sea)}
 .hint{font-size:13px;color:var(--soft);margin-top:6px}
 .wardrobe-list{display:flex;flex-direction:column;gap:8px;overflow-y:auto;padding:2px 0}
 .outfit-card{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 12px;border:1px solid var(--line);border-radius:12px;background:transparent;cursor:pointer;text-align:left;width:100%}
@@ -103,7 +102,17 @@ button:focus-visible,input:focus-visible{outline:3px solid var(--accent);outline
 </style>
 <div id="dress" class="sheet pn">
  <header><h3>為<span class="hn">小悠</span>換裝</h3><button class="x" data-close="dress" aria-label="關閉">關閉</button></header>
- <div class="hint" style="margin-top:0;margin-bottom:8px">切換不同海島造型；她會配合換上新衣服並做出反應。</div>
+ <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px">
+  <span class="hint" style="margin:0">共 9 套造型，點擊即可換裝</span>
+  <div class="seg" id="curveSeg"><button type="button" data-cv="on" style="min-height:34px;padding:0 10px;font-size:12px">曲線強調：開</button><button type="button" data-cv="off" style="min-height:34px;padding:0 10px;font-size:12px">自然</button></div>
+ </div>
+ <div class="row" style="margin:6px 0 10px">
+  <label for="bustSlider" style="font-size:13px;margin-bottom:4px">胸部大小</label>
+  <div class="slider-box">
+   <input id="bustSlider" type="range" min="0.75" max="1.45" step="0.05" value="1">
+   <span class="slider-val" id="bustVal">100%</span>
+  </div>
+ </div>
  <div class="wardrobe-list" id="outfits"></div>
 </div>
 <div id="chat" class="sheet pn">
@@ -145,13 +154,13 @@ const TEST=location.hash==='#test';
 
 /* ---------- save ---------- */
 const KEY='island-girl-v2';
-const fresh=()=>({name:'小悠',day:1,min:8*60,hunger:70,energy:85,mood:60,aff:20,mem:[],chat:[],speed:1,flowerDay:0,lastEat:0,acc:true,modelMode:'vrm',outfit:'sunhat'});
+const fresh=()=>({name:'小悠',day:1,min:8*60,hunger:70,energy:85,mood:60,aff:20,mem:[],chat:[],speed:1,flowerDay:0,lastEat:0,acc:true,modelMode:'vrm',outfit:'sunhat',curveFit:true,bustScale:1.0});
 let S=fresh();
 try{const s=JSON.parse(localStorage.getItem(KEY)||'null');if(s&&typeof s.day==='number')S=Object.assign(fresh(),s)}catch(e){}
 const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}};
 const T=()=>(S.day-1)*1440+S.min, hour=()=>S.min/60;
 
-/* ---------- wardrobe presets ---------- */
+/* ---------- wardrobe presets (9 distinct styles & silhouettes) ---------- */
 const OUTFITS=[
  {
   id:'sunhat',
@@ -161,25 +170,60 @@ const OUTFITS=[
   say:'這套草帽背心最像海島散步的裝扮了！'
  },
  {
-  id:'breeze',
-  name:'珊瑚海風針織',
-  desc:'珊瑚橘針織罩衫＋海藍背心＋丹寧短褲',
-  swatches:['#ff7a66','#2d8a9e','#48668c'],
-  say:'換上珊瑚海風這套，吹海風特別舒服呢！'
+  id:'camisole_only',
+  name:'清爽小背心',
+  desc:'單穿米黃麻花小背心＋卡其短褲，卸下外套與草帽',
+  swatches:['#f7e794','#f5d0ba','#dcc9ab'],
+  say:'只穿小背心好涼快呀！海風吹過來特別舒服。'
+ },
+ {
+  id:'cardigan_bow',
+  name:'藍結針織開襟',
+  desc:'米白麻花開襟外套＋黑蕾絲背心＋丹寧短褲',
+  swatches:['#f7efe0','#33353b','#446287'],
+  say:'換上這件藍蝴蝶結針織外套，海風吹起來剛剛好～'
+ },
+ {
+  id:'sundress',
+  name:'海鹽百褶連身裙',
+  desc:'純白百褶飄逸裙襬＋晴空藍腰帶＋花朵草帽',
+  swatches:['#fffdf7','#39a2b8','#ff8598'],
+  say:'轉個圈看看！百褶裙襬隨海風飄起來好輕盈～'
+ },
+ {
+  id:'swimwear',
+  name:'浪花比基尼泳裝',
+  desc:'珊瑚紅海灘比基尼＋荷葉小短裙＋草帽',
+  swatches:['#ff6f61','#fff5e4','#0e8a94'],
+  say:'換上泳裝了！好想去碼頭踢水或游泳呀～'
+ },
+ {
+  id:'sailor',
+  name:'海風水手服',
+  desc:'海軍藍水手領白上衣＋百褶短裙＋紅領結',
+  swatches:['#1f3a60','#ffffff','#e64c4c'],
+  say:'水手服搭配海島藍天，是不是很有夏天的感覺？'
+ },
+ {
+  id:'yukata',
+  name:'花火祭典浴衣',
+  desc:'緋櫻和風浴衣＋金橘腰封＋珊瑚髮花',
+  swatches:['#f58296','#ffb84d','#fff2e6'],
+  say:'穿上浴衣就讓人期待晚上的營火與星空呢！'
  },
  {
   id:'sunset',
-  name:'晚霞薰衣草洋裝',
-  desc:'薰衣草紫上衣＋奶油白短褲＋粉花草帽',
+  name:'晚霞薰衣草裝',
+  desc:'薰衣草紫針織＋奶油白百褶裙＋粉花草帽',
   swatches:['#9c88cf','#faf5e8','#f2798a'],
   say:'傍晚穿這套看夕陽跟營火，感覺好浪漫～'
  },
  {
   id:'lagoon',
   name:'礁湖探險家',
-  desc:'青綠背心＋沙米短褲＋橄欖綠斜背包',
+  desc:'青綠針織背心＋沙米短褲＋橄欖綠斜背包',
   swatches:['#3c9992','#e6d5b8','#73824c'],
-  say:'準備好去島上各處探險了！'
+  say:'背好斜背包，準備去島上各處探險了！'
  }
 ];
 
@@ -246,12 +290,18 @@ function makeSandTextures(){
  for(let y=0;y<512;y+=10){
   ctx.strokeStyle='rgba(205,175,118,0.18)';ctx.lineWidth=2.5;
   btx.strokeStyle='rgba(190,190,190,0.22)';btx.lineWidth=3;
-  ctx.beginPath();btx.beginPath();
+  ctx.beginPath();
   for(let x=0;x<=512;x+=16){
    const wy=y+Math.sin(x*.04+y*.025)*3.2;
-   if(x===0){ctx.moveTo(x,wy);btx.moveTo(x,wy)}else{ctx.lineTo(x,wy);btx.lineTo(x,wy)}
+   if(x===0){ctx.moveTo(x,wy)}else{ctx.lineTo(x,wy)}
   }
-  ctx.stroke();btx.stroke();
+  ctx.stroke();
+  btx.beginPath();
+  for(let x=0;x<=512;x+=16){
+   const wy=y+Math.sin(x*.04+y*.025)*3.2;
+   if(x===0){btx.moveTo(x,wy)}else{btx.lineTo(x,wy)}
+  }
+  btx.stroke();
  }
  const map=new THREE.CanvasTexture(c);map.wrapS=map.wrapT=THREE.RepeatWrapping;map.repeat.set(7,7);map.colorSpace=THREE.SRGBColorSpace;
  const bump=new THREE.CanvasTexture(bc);bump.wrapS=bump.wrapT=THREE.RepeatWrapping;bump.repeat.set(7,7);
@@ -716,7 +766,7 @@ for(let i=0;i<moteCount;i++){
 }
 const moteGeo=new THREE.BufferGeometry();moteGeo.setAttribute('position',new THREE.BufferAttribute(motePos,3));
 const moteMat=new THREE.PointsMaterial({color:0xfff6cf,size:.065,transparent:true,opacity:.45,depthWrite:false});
-const motes=new THREE.Points(moteGeo,moteMat);scene.add(motes);
+scene.add(new THREE.Points(moteGeo,moteMat));
 
 /* ---------- navigation ---------- */
 const inHut=p=>p.x>-8.3&&p.x<-3.7&&p.z>-6.5&&p.z<-2.5;
@@ -775,30 +825,68 @@ function attachAccessories(v){
 
 function applyOutfitToBuiltIn(ctx, outfitId){
  if(!ctx)return;
- const {knitCtx,knitTex,shirtMat,vestMat,vestTrimMat,shortsMat,bagMat,bagTrimMat,hatMat,hatBandMat,flowerPinkMat}=ctx;
- const palettes={
+ const {
+  knitCtx,knitTex,shirtMat,vestMat,vestTrimMat,shortsMat,beltMat,buckleMat,
+  bagMat,bagTrimMat,hatMat,hatBandMat,flowerPinkMat,skinMat,spineTopMesh,
+  shortsMeshes,skirtGroup,sleeveMeshes,vestMeshes,sailorCollarGroup,ribbonMeshes,hibiscusClip,hatGroup,bagGroup,
+  curveGroup,chestCore,legCurveMeshes,bustMeshes
+ }=ctx;
+
+ const styles={
   sunhat:{
-   shirt:0xfaf9f5,vest:0xf7e794,knitBg:'#f6e89c',knitStroke:'#dec86d',vestTrim:0xe2cd6d,
-   shorts:0xdcc9ab,bag:0x73824c,bagTrim:0x546134,hat:0xeac98b,hatBand:0x4b5836,flower:0xf2798a
+   cut:'shorts',sleeves:'rolled',vest:true,sailor:false,ribbons:false,hat:true,bag:true,clip:false,
+   shirt:0xfaf9f5,vestCol:0xf7e794,knitBg:'#f6e89c',knitStroke:'#dec86d',vestTrim:0xe2cd6d,
+   shorts:0xdcc9ab,belt:0x7a5230,buckle:0xd8b46c,bag:0x73824c,bagTrim:0x546134,hat:0xeac98b,hatBand:0x4b5836,flower:0xf2798a
   },
-  breeze:{
-   shirt:0x2d8a9e,vest:0xff7a66,knitBg:'#ff8573',knitStroke:'#d95743',vestTrim:0xe5634f,
-   shorts:0x48668c,bag:0x246e7d,bagTrim:0x194d57,hat:0xfff3d6,hatBand:0xff7a66,flower:0xffb84d
+  camisole_only:{
+   cut:'shorts',sleeves:'bare',vest:true,sailor:false,ribbons:false,hat:false,bag:false,clip:false,
+   shirt:0xf5d0ba,vestCol:0xf7e794,knitBg:'#f6e89c',knitStroke:'#dec86d',vestTrim:0xe2cd6d,
+   shorts:0xdcc9ab,belt:0x7a5230,buckle:0xd8b46c,bag:0x73824c,bagTrim:0x546134,hat:0xeac98b,hatBand:0x4b5836,flower:0xf2798a
+  },
+  cardigan_bow:{
+   cut:'shorts',sleeves:'long',vest:true,sailor:false,ribbons:true,hat:false,bag:false,clip:true,
+   shirt:0x2c2e35,vestCol:0xf7efe0,knitBg:'#f7efe0',knitStroke:'#dfd1b8',vestTrim:0xe5d7be,
+   shorts:0x446287,belt:0x38281c,buckle:0xd8b46c,bag:0x73824c,bagTrim:0x546134,hat:0xeac98b,hatBand:0x3f8494,flower:0xff7468
+  },
+  sundress:{
+   cut:'skirt',sleeves:'bare',vest:false,sailor:false,ribbons:false,hat:true,bag:false,clip:false,
+   shirt:0xfffdf7,vestCol:0x39a2b8,knitBg:'#39a2b8',knitStroke:'#267d91',vestTrim:0x2d8fa6,
+   shorts:0xfffaf0,belt:0x39a2b8,buckle:0xffd84d,bag:0x73824c,bagTrim:0x546134,hat:0xf5deb3,hatBand:0x39a2b8,flower:0xff8598
+  },
+  swimwear:{
+   cut:'bikini',sleeves:'bare',vest:false,sailor:false,ribbons:false,hat:true,bag:false,clip:true,
+   shirt:0xff6f61,vestCol:0xff6f61,knitBg:'#ff6f61',knitStroke:'#e05245',vestTrim:0xffffff,
+   shorts:0xff6f61,belt:0xfff5e4,buckle:0xffd84d,bag:0x73824c,bagTrim:0x546134,hat:0xf2d8a7,hatBand:0xff6f61,flower:0xffb84d
+  },
+  sailor:{
+   cut:'skirt',sleeves:'rolled',vest:false,sailor:true,ribbons:false,hat:false,bag:false,clip:false,
+   shirt:0xffffff,vestCol:0x1f3a60,knitBg:'#1f3a60',knitStroke:'#152945',vestTrim:0xffffff,
+   shorts:0x1f3a60,belt:0xffffff,buckle:0xd8b46c,bag:0x1f3a60,bagTrim:0x142640,hat:0xffffff,hatBand:0x1f3a60,flower:0xe64c4c
+  },
+  yukata:{
+   cut:'yukata',sleeves:'long',vest:true,sailor:false,ribbons:false,hat:false,bag:false,clip:true,
+   shirt:0xf78da1,vestCol:0xf58296,knitBg:'#f58296',knitStroke:'#ffd1dc',vestTrim:0xfff2e6,
+   shorts:0xf58296,belt:0xffb84d,buckle:0xffe680,bag:0xffb84d,bagTrim:0xd98a26,hat:0xeac98b,hatBand:0xffb84d,flower:0xff5e7e
   },
   sunset:{
-   shirt:0xfaf5e8,vest:0x9c88cf,knitBg:'#a592d6',knitStroke:'#7c68b0',vestTrim:0x8672b8,
-   shorts:0xf7efe0,bag:0x6b5c8c,bagTrim:0x4c4066,hat:0xf5d6b8,hatBand:0xd97d8a,flower:0xff8da1
+   cut:'skirt',sleeves:'rolled',vest:true,sailor:false,ribbons:false,hat:true,bag:false,clip:false,
+   shirt:0xfaf5e8,vestCol:0x9c88cf,knitBg:'#a592d6',knitStroke:'#7c68b0',vestTrim:0x8672b8,
+   shorts:0xf7efe0,belt:0x7c68b0,buckle:0xe6c875,bag:0x6b5c8c,bagTrim:0x4c4066,hat:0xf5d6b8,hatBand:0xd97d8a,flower:0xff8da1
   },
   lagoon:{
-   shirt:0xeef7f5,vest:0x3c9992,knitBg:'#45a39c',knitStroke:'#2b7872',vestTrim:0x2f827c,
-   shorts:0xe6d5b8,bag:0x73824c,bagTrim:0x546134,hat:0xe6d5b8,hatBand:0x3c9992,flower:0xff8f6b
+   cut:'shorts',sleeves:'rolled',vest:true,sailor:false,ribbons:false,hat:true,bag:true,clip:false,
+   shirt:0xeef7f5,vestCol:0x3c9992,knitBg:'#45a39c',knitStroke:'#2b7872',vestTrim:0x2f827c,
+   shorts:0xe6d5b8,belt:0x6e4e32,buckle:0xd8b46c,bag:0x73824c,bagTrim:0x546134,hat:0xe6d5b8,hatBand:0x3c9992,flower:0xff8f6b
   }
  };
- const p=palettes[outfitId]||palettes.sunhat;
+ const p=styles[outfitId]||styles.sunhat;
+
  shirtMat.color.setHex(p.shirt);
- vestMat.color.setHex(p.vest);
+ vestMat.color.setHex(p.vestCol);
  vestTrimMat.color.setHex(p.vestTrim);
  shortsMat.color.setHex(p.shorts);
+ beltMat.color.setHex(p.belt);
+ buckleMat.color.setHex(p.buckle);
  bagMat.color.setHex(p.bag);
  bagTrimMat.color.setHex(p.bagTrim);
  hatMat.color.setHex(p.hat);
@@ -814,15 +902,58 @@ function applyOutfitToBuiltIn(ctx, outfitId){
   }
  }
  knitTex.needsUpdate=true;
+
+ const isSkirt=p.cut==='skirt'||p.cut==='yukata';
+ const isBikini=p.cut==='bikini';
+ shortsMeshes.forEach(m=>m.visible=!isSkirt&&!isBikini);
+ skirtGroup.visible=isSkirt||isBikini;
+ skirtGroup.scale.set(1,p.cut==='yukata'?1.55:(isBikini?.62:1),1);
+
+ vestMeshes.forEach(m=>m.visible=p.vest);
+ sailorCollarGroup.visible=p.sailor;
+ ribbonMeshes.forEach(m=>m.visible=p.ribbons);
+ hibiscusClip.visible=p.clip;
+ hatGroup.visible=p.hat&&!!S.acc;
+ bagGroup.visible=p.bag&&!!S.acc;
+
+ sleeveMeshes.upper.forEach(m=>m.visible=p.sleeves!=='bare');
+ sleeveMeshes.lower.forEach(m=>m.visible=p.sleeves==='rolled'||p.sleeves==='long');
+ sleeveMeshes.longExt.forEach(m=>m.visible=p.sleeves==='long');
+ sleeveMeshes.bareUpper.forEach(m=>m.visible=p.sleeves==='bare');
+ sleeveMeshes.bareLower.forEach(m=>m.visible=p.sleeves==='bare');
+ const sleeveMatTarget=outfitId==='cardigan_bow'?vestMat:shirtMat;
+ sleeveMeshes.upper.forEach(m=>m.material=sleeveMatTarget);
+ sleeveMeshes.lower.forEach(m=>m.material=sleeveMatTarget);
+ sleeveMeshes.longExt.forEach(m=>m.material=sleeveMatTarget);
+
+ spineTopMesh.material=(isBikini||outfitId==='camisole_only')?skinMat:shirtMat;
+
+ const cvOn=!!S.curveFit;
+ if(curveGroup)curveGroup.scale.set(cvOn?1.16:1.0,cvOn?1.08:1.0,cvOn?1.2:1.0);
+ if(chestCore)chestCore.scale.set(cvOn?1.08:1.0,1.0,cvOn?1.14:1.0);
+ if(legCurveMeshes)legCurveMeshes.forEach(m=>m.scale.set(cvOn?1.1:1.0,cvOn?1.04:1.0,cvOn?1.12:1.0));
+
+ const bs=clamp(Number(S.bustScale)||1.0,0.75,1.45);
+ if(bustMeshes){
+  bustMeshes.forEach(({mesh,baseScale,basePos,side})=>{
+   mesh.scale.set(baseScale[0]*bs,baseScale[1]*bs,baseScale[2]*(1+(bs-1)*1.25));
+   mesh.position.set(basePos[0]+side*(bs-1)*0.012,basePos[1]+(bs-1)*0.008,basePos[2]+(bs-1)*0.022);
+  });
+ }
 }
 
 function applyOutfitToVRM(v, outfitId){
  if(!v||v.isBuiltIn)return;
  const tints={
   sunhat:new THREE.Color(0xffffff),
-  breeze:new THREE.Color(0xffb8a8),
-  sunset:new THREE.Color(0xd7c8ff),
-  lagoon:new THREE.Color(0xb8ebe6)
+  camisole_only:new THREE.Color(0xfff6d6),
+  cardigan_bow:new THREE.Color(0xfff5eb),
+  sundress:new THREE.Color(0xdcf5ff),
+  swimwear:new THREE.Color(0xffc2b8),
+  sailor:new THREE.Color(0xd6e4ff),
+  yukata:new THREE.Color(0xffd6e2),
+  sunset:new THREE.Color(0xe3d6ff),
+  lagoon:new THREE.Color(0xc4f2ed)
  };
  const targetTint=tints[outfitId]||tints.sunhat;
  v.scene.traverse(o=>{
@@ -900,10 +1031,12 @@ function createBuiltInXiaoyou(){
  const flowerLavMat=new THREE.MeshStandardMaterial({color:0x8c78c8,roughness:.6});
  const flowerGoldMat=new THREE.MeshStandardMaterial({color:0xffcf48,roughness:.45});
  const leafMat=new THREE.MeshStandardMaterial({color:0x4c8c52,roughness:.7});
+ const tealBowMat=new THREE.MeshStandardMaterial({color:0x3f8494,roughness:.55});
+ const sailorNavyMat=new THREE.MeshStandardMaterial({color:0x1f3a60,roughness:.8,side:THREE.DoubleSide});
+ const sailorRedMat=new THREE.MeshStandardMaterial({color:0xe64c4c,roughness:.6});
 
- outfitCtx={
-  knitCtx:kx,knitTex,shirtMat,vestMat,vestTrimMat,shortsMat,bagMat,bagTrimMat,hatMat,hatBandMat,flowerPinkMat
- };
+ const shortsMeshes=[],vestMeshes=[],ribbonMeshes=[],legCurveMeshes=[],bustMeshes=[];
+ const sleeveMeshes={upper:[],lower:[],longExt:[],bareUpper:[],bareLower:[]};
 
  const part=(geo,mat,parent,x=0,y=0,z=0,sx=1,sy=1,sz=1,rx=0,ry=0,rz=0)=>{
   const m=new THREE.Mesh(geo,mat);
@@ -929,28 +1062,75 @@ function createBuiltInXiaoyou(){
  const neck=mkNode('neck',upperChest,0,.11,0);
  const head=mkNode('head',neck,0,.06,0);
 
- part(new THREE.CylinderGeometry(.105,.126,.15,20),shortsMat,hips,0,-.01,0,1,1,.78);
- part(new THREE.CylinderGeometry(.107,.108,.026,20),beltMat,hips,0,.058,0,1,1,.79);
- part(new THREE.BoxGeometry(.024,.024,.012),buckleMat,hips,0,.058,.086);
+ const curveGroup=new THREE.Group();
+ hips.add(curveGroup);
+ part(new THREE.SphereGeometry(.12,22,18),skinMat,curveGroup,0,.005,0,1.05,.9,.98);
+ part(new THREE.SphereGeometry(.07,16,14),skinMat,curveGroup,.048,-.018,-.046,1.06,.98,1.04);
+ part(new THREE.SphereGeometry(.07,16,14),skinMat,curveGroup,-.048,-.018,-.046,1.06,.98,1.04);
+
+ shortsMeshes.push(part(new THREE.CylinderGeometry(.106,.136,.155,22),shortsMat,hips,0,-.012,0,1.04,1,.88));
+ shortsMeshes.push(part(new THREE.CylinderGeometry(.104,.114,.028,22),beltMat,hips,0,.058,0,1,1,.84));
+ shortsMeshes.push(part(new THREE.BoxGeometry(.026,.026,.014),buckleMat,hips,0,.058,.088));
  for(const side of[1,-1]){
-  part(new THREE.CylinderGeometry(.067,.072,.11,16),shortsMat,hips,side*.066,-.095,0,1,1,.92,0,0,side*-.04);
-  part(new THREE.TorusGeometry(.069,.006,8,18),shirtMat,hips,side*.068,-.146,0,1,.92,1,PI/2,0,0);
-  addFlower(hips,flowerPinkMat,side*.068,-.072,.064,.62,.2,side*.3,0);
-  part(new THREE.BoxGeometry(.044,.048,.008),shortsMat,hips,side*.046,-.03,-.076);
-  addFlower(hips,flowerPinkMat,side*.046,-.028,-.081,.55,-PI/2,0,0);
+  shortsMeshes.push(part(new THREE.CylinderGeometry(.074,.08,.115,16),shortsMat,hips,side*.072,-.095,0,1.05,1,1.0,0,0,side*-.04));
+  shortsMeshes.push(part(new THREE.TorusGeometry(.076,.0065,8,18),shirtMat,hips,side*.074,-.148,0,1.05,.96,1,PI/2,0,0));
+  shortsMeshes.push(addFlower(hips,flowerPinkMat,side*.074,-.072,.068,.62,.2,side*.3,0));
+  shortsMeshes.push(part(new THREE.BoxGeometry(.046,.048,.008),shortsMat,hips,side*.048,-.03,-.082));
+  shortsMeshes.push(addFlower(hips,flowerPinkMat,side*.048,-.028,-.087,.55,-PI/2,0,0));
  }
 
- part(new THREE.CylinderGeometry(.096,.104,.16,18),shirtMat,spine,0,.06,0,1,1,.74);
- part(new THREE.CylinderGeometry(.108,.096,.17,18),shirtMat,chest,0,.065,0,1,1,.76);
- part(new THREE.TorusGeometry(.068,.012,8,18,PI*1.4),shirtMat,upperChest,0,.075,.012,1,.8,.85,PI*.42,0,0);
- part(new THREE.BoxGeometry(.016,.24,.008),shirtMat,chest,0,.04,.076);
- part(new THREE.CylinderGeometry(.115,.118,.29,20,1,true,PI*.64,PI*1.72),vestMat,spine,0,.135,-.002,1.03,1,.84);
- part(new THREE.CylinderGeometry(.118,.122,.028,20),vestTrimMat,spine,0,.005,-.002,1.04,1,.85);
- for(const side of[1,-1]){
-  part(new THREE.BoxGeometry(.044,.3,.022),vestMat,spine,side*.068,.135,.074,1,1,1,0,side*-.18,0);
-  part(new THREE.BoxGeometry(.012,.3,.024),vestTrimMat,spine,side*.047,.135,.078,1,1,1,0,side*-.18,0);
-  addFlower(spine,flowerPinkMat,side*.072,.065,.084,.58,0,side*-.18,0);
+ const skirtGroup=new THREE.Group();
+ hips.add(skirtGroup);
+ part(new THREE.CylinderGeometry(.106,.192,.245,28,1,true),shortsMat,skirtGroup,0,-.072,0,1.06,1,.92);
+ part(new THREE.CylinderGeometry(.106,.114,.032,24),beltMat,skirtGroup,0,.048,0,1.04,1,.86);
+ for(let pIdx=0;pIdx<16;pIdx++){
+  const pa=pIdx/16*PI*2;
+  part(new THREE.BoxGeometry(.012,.225,.014),vestTrimMat,skirtGroup,Math.sin(pa)*.146,-.072,Math.cos(pa)*.124,1,1,1,-.18,pa,0);
  }
+ skirtGroup.visible=false;
+
+ const spineTopMesh=part(new THREE.CylinderGeometry(.086,.098,.16,20),shirtMat,spine,0,.06,0,1,1,.74);
+ const chestCore=part(new THREE.CylinderGeometry(.116,.09,.175,20),shirtMat,chest,0,.065,0,1.05,1,.86);
+
+ const bustL=part(new THREE.SphereGeometry(.066,18,16),shirtMat,chest,.05,.076,.054,1.04,.98,1.08,.2,.2,0);
+ const bustR=part(new THREE.SphereGeometry(.066,18,16),shirtMat,chest,-.05,.076,.054,1.04,.98,1.08,.2,-.2,0);
+ bustMeshes.push(
+  {mesh:bustL,baseScale:[1.04,.98,1.08],basePos:[.05,.076,.054],side:1},
+  {mesh:bustR,baseScale:[1.04,.98,1.08],basePos:[-.05,.076,.054],side:-1}
+ );
+
+ part(new THREE.TorusGeometry(.068,.012,8,18,PI*1.4),shirtMat,upperChest,0,.075,.012,1,.8,.85,PI*.42,0,0);
+ part(new THREE.BoxGeometry(.016,.24,.008),shirtMat,chest,0,.04,.084);
+
+ vestMeshes.push(part(new THREE.CylinderGeometry(.122,.112,.29,22,1,true,PI*.64,PI*1.72),vestMat,spine,0,.135,-.002,1.07,1,.94));
+ const vBustL=part(new THREE.BoxGeometry(.068,.068,.068),vestMat,chest,.05,.076,.056,1.04,.98,1.07,.2,.2,0);
+ const vBustR=part(new THREE.BoxGeometry(.068,.068,.068),vestMat,chest,-.05,.076,.056,1.04,.98,1.07,.2,-.2,0);
+ vestMeshes.push(vBustL,vBustR);
+ bustMeshes.push(
+  {mesh:vBustL,baseScale:[1.04,.98,1.07],basePos:[.05,.076,.056],side:1},
+  {mesh:vBustR,baseScale:[1.04,.98,1.07],basePos:[-.05,.076,.056],side:-1}
+ );
+
+ vestMeshes.push(part(new THREE.CylinderGeometry(.115,.124,.028,22),vestTrimMat,spine,0,.005,-.002,1.06,1,.9));
+ for(const side of[1,-1]){
+  vestMeshes.push(part(new THREE.BoxGeometry(.044,.3,.022),vestMat,spine,side*.072,.135,.08,1,1,1,0,side*-.18,0));
+  vestMeshes.push(part(new THREE.BoxGeometry(.012,.3,.024),vestTrimMat,spine,side*.05,.135,.084,1,1,1,0,side*-.18,0));
+  vestMeshes.push(addFlower(spine,flowerPinkMat,side*.076,.065,.09,.58,0,side*-.18,0));
+ }
+
+ const sailorCollarGroup=new THREE.Group();
+ upperChest.add(sailorCollarGroup);
+ part(new THREE.BoxGeometry(.21,.014,.14),sailorNavyMat,sailorCollarGroup,0,.085,-.045,-.22,0,0);
+ part(new THREE.BoxGeometry(.19,.006,.12),shirtMat,sailorCollarGroup,0,.091,-.045,-.22,0,0);
+ for(const side of[1,-1]){
+  part(new THREE.BoxGeometry(.032,.13,.014),sailorNavyMat,sailorCollarGroup,side*.042,.042,.072,1,1,1,0,side*-.15,side*-.28);
+ }
+ part(new THREE.SphereGeometry(.011,8,8),sailorRedMat,sailorCollarGroup,0,.01,.084);
+ for(const bs of[1,-1]){
+  part(new THREE.ConeGeometry(.015,.036,6),sailorRedMat,sailorCollarGroup,bs*.016,.014,.084,1,1,.5,0,0,bs*1.1);
+  part(new THREE.BoxGeometry(.009,.055,.004),sailorRedMat,sailorCollarGroup,bs*.009,-.022,.084,1,1,1,0,0,bs*-.18);
+ }
+ sailorCollarGroup.visible=false;
 
  part(new THREE.CylinderGeometry(.041,.046,.11,14),skinMat,neck,0,.045,0);
  part(new THREE.SphereGeometry(.108,24,20),skinMat,head,0,.105,.006,.96,1.04,.96);
@@ -1021,6 +1201,9 @@ function createBuiltInXiaoyou(){
  }
  part(new THREE.TorusGeometry(.102,.005,6,20,PI*.85),hairHiMat,hairCap,0,.154,.014,1.02,.5,1,PI*.38,PI*.05,0);
 
+ const hibiscusClip=addFlower(head,flowerPinkMat,.088,.148,.058,1.35,.2,.45,-.28);
+ hibiscusClip.visible=false;
+
  const hatGroup=new THREE.Group();hatGroup.position.set(0,.192,-.008);hatGroup.rotation.set(.14,0,-.04);
  hairCap.add(hatGroup);
  part(new THREE.CylinderGeometry(.255,.275,.024,28),hatMat,hatGroup,0,0,0,1,1,.96);
@@ -1056,11 +1239,25 @@ function createBuiltInXiaoyou(){
   const lArm=mkNode(namePfx+'LowerArm',uArm,side*.21,0,0);
   const hand=mkNode(namePfx+'Hand',lArm,side*.19,0,0);
 
-  part(new THREE.SphereGeometry(.043,12,10),shirtMat,uArm,side*.01,0,0,1.1,1,1);
-  part(new THREE.CylinderGeometry(.037,.042,.21,14),shirtMat,uArm,side*.105,0,0,1,1,1,0,0,PI/2);
-  part(new THREE.CylinderGeometry(.035,.038,.12,14),shirtMat,lArm,side*.06,0,0,1,1,1,0,0,PI/2);
-  part(new THREE.TorusGeometry(.036,.008,8,14),shirtMat,lArm,side*.115,0,0,1,1,1,0,PI/2,0);
-  part(new THREE.CylinderGeometry(.027,.031,.065,12),skinMat,lArm,side*.148,0,0,1,1,1,0,0,PI/2);
+  sleeveMeshes.upper.push(part(new THREE.SphereGeometry(.043,12,10),shirtMat,uArm,side*.01,0,0,1.1,1,1));
+  sleeveMeshes.upper.push(part(new THREE.CylinderGeometry(.037,.042,.21,14),shirtMat,uArm,side*.105,0,0,1,1,1,0,0,PI/2));
+  const bUp=part(new THREE.CylinderGeometry(.03,.035,.21,12),skinMat,uArm,side*.105,0,0,1,1,1,0,0,PI/2);
+  bUp.visible=false;sleeveMeshes.bareUpper.push(bUp);
+
+  sleeveMeshes.lower.push(part(new THREE.CylinderGeometry(.035,.038,.12,14),shirtMat,lArm,side*.06,0,0,1,1,1,0,0,PI/2));
+  sleeveMeshes.lower.push(part(new THREE.TorusGeometry(.036,.008,8,14),shirtMat,lArm,side*.115,0,0,1,1,1,0,PI/2,0));
+  const lExt=part(new THREE.CylinderGeometry(.034,.037,.075,14),shirtMat,lArm,side*.148,0,0,1,1,1,0,0,PI/2);
+  lExt.visible=false;sleeveMeshes.longExt.push(lExt);
+
+  const uBow=new THREE.Group();uBow.position.set(side*.13,0,.041);uArm.add(uBow);
+  part(new THREE.SphereGeometry(.007,8,6),tealBowMat,uBow,0,0,0);
+  for(const bs of[1,-1]){
+   part(new THREE.ConeGeometry(.011,.026,6),tealBowMat,uBow,bs*.013,.004,0,1,1,.5,0,0,bs*1.15);
+   part(new THREE.BoxGeometry(.006,.038,.003),tealBowMat,uBow,bs*.007,-.018,.002,1,1,1,0,0,bs*-.22);
+  }
+  uBow.visible=false;ribbonMeshes.push(uBow);
+
+  part(new THREE.CylinderGeometry(.027,.031,.18,12),skinMat,lArm,side*.09,0,0,1,1,1,0,0,PI/2);
 
   part(new THREE.SphereGeometry(.024,10,8),skinMat,hand,side*.025,0,0,1.25,.65,.9);
   for(let f=-1.5;f<=1.5;f++){
@@ -1076,9 +1273,13 @@ function createBuiltInXiaoyou(){
   const lLeg=mkNode(namePfx+'LowerLeg',uLeg,0,-.38,0);
   const foot=mkNode(namePfx+'Foot',lLeg,0,-.37,0);
 
-  part(new THREE.CylinderGeometry(.058,.045,.38,14),skinMat,uLeg,0,-.19,0);
+  part(new THREE.CylinderGeometry(.068,.048,.38,16),skinMat,uLeg,0,-.19,0,1.06,1,1.1);
+  const thighCurve=part(new THREE.SphereGeometry(.065,14,12),skinMat,uLeg,0,-.14,0,1.05,1.38,1.1);
   part(new THREE.SphereGeometry(.044,12,10),skinMat,lLeg,0,0,.004);
-  part(new THREE.CylinderGeometry(.044,.031,.37,14),skinMat,lLeg,0,-.185,0);
+  part(new THREE.CylinderGeometry(.046,.032,.37,16),skinMat,lLeg,0,-.185,0,1.03,1,1.06);
+  const calfCurve=part(new THREE.SphereGeometry(.044,12,10),skinMat,lLeg,0,-.13,-.008,1.0,1.38,1.1);
+  legCurveMeshes.push(thighCurve,calfCurve);
+
   part(new THREE.SphereGeometry(.032,12,10),skinMat,foot,0,-.022,-.012,.95,.85,1.1);
   part(new THREE.BoxGeometry(.056,.024,.095),skinMat,foot,0,-.034,.032);
   for(let t=-2;t<=2;t++){
@@ -1088,10 +1289,16 @@ function createBuiltInXiaoyou(){
  };
  buildLeg(1);buildLeg(-1);
 
+ outfitCtx={
+  knitCtx:kx,knitTex,shirtMat,vestMat,vestTrimMat,shortsMat,beltMat,buckleMat,
+  bagMat,bagTrimMat,hatMat,hatBandMat,flowerPinkMat,skinMat,spineTopMesh,
+  shortsMeshes,skirtGroup,sleeveMeshes,vestMeshes,sailorCollarGroup,ribbonMeshes,hibiscusClip,hatGroup,bagGroup,
+  curveGroup,chestCore,legCurveMeshes,bustMeshes
+ };
  applyOutfitToBuiltIn(outfitCtx,S.outfit);
 
  const exprVals={happy:0,sad:0,angry:0,surprised:0,relaxed:0,blink:0,aa:0,oh:0};
- const adapter={
+ return{
   scene:root,
   isBuiltIn:true,
   humanoid:{
@@ -1122,7 +1329,6 @@ function createBuiltInXiaoyou(){
    }
   }
  };
- return adapter;
 }
 
 function mountCharacter(v){
@@ -1276,7 +1482,27 @@ function syncOutfitUI(){
  $('#outfits').querySelectorAll('.outfit-card').forEach(btn=>{
   btn.classList.toggle('on',btn.dataset.o===S.outfit);
  });
+ if($('#curveSeg'))$('#curveSeg').querySelectorAll('button').forEach(b=>{
+  b.classList.toggle('on',(b.dataset.cv==='on')===!!S.curveFit);
+ });
+ const bs=clamp(Number(S.bustScale)||1.0,0.75,1.45);
+ if($('#bustSlider'))$('#bustSlider').value=bs;
+ if($('#bustVal'))$('#bustVal').textContent=Math.round(bs*100)+'%';
 }
+if($('#curveSeg'))$('#curveSeg').addEventListener('click',e=>{
+ const b=e.target.closest('button');if(!b)return;
+ S.curveFit=b.dataset.cv==='on';
+ syncOutfitUI();save();
+ if(vrm&&vrm.isBuiltIn&&outfitCtx)applyOutfitToBuiltIn(outfitCtx,S.outfit);
+ toast(S.curveFit?'已開啟身材曲線強調':'已切換為自然版型');
+});
+if($('#bustSlider'))$('#bustSlider').addEventListener('input',e=>{
+ const val=clamp(parseFloat(e.target.value)||1.0,0.75,1.45);
+ S.bustScale=val;
+ if($('#bustVal'))$('#bustVal').textContent=Math.round(val*100)+'%';
+ save();
+ if(vrm&&vrm.isBuiltIn&&outfitCtx)applyOutfitToBuiltIn(outfitCtx,S.outfit);
+});
 renderOutfits();
 
 function logMsg(who,text){const d=document.createElement('div');d.className='m '+who;d.textContent=text;$('#log').appendChild(d);$('#log').scrollTop=1e9}
@@ -1322,7 +1548,7 @@ document.querySelectorAll('[data-close]').forEach(b=>b.addEventListener('click',
 const spd=$('#spd');function spdUI(){spd.querySelectorAll('button').forEach(b=>b.classList.toggle('on',+b.dataset.s===S.speed))}spdUI();
 spd.addEventListener('click',e=>{const b=e.target.closest('button');if(b){S.speed=+b.dataset.s;spdUI();save()}});
 const gfxEl=$('#gfx');gfxEl.querySelectorAll('button').forEach(b=>b.classList.toggle('on',b.dataset.g===GFX));gfxEl.addEventListener('click',e=>{const b=e.target.closest('button');if(!b||b.dataset.g===GFX)return;S.gfx=b.dataset.g;save();location.reload()});
-const accEl=$('#acc');function syncAccUI(){accEl.querySelectorAll('button').forEach(b=>b.classList.toggle('on',(b.dataset.acc==='on')===!!S.acc));accMeshes.forEach(m=>m.visible=!!S.acc)}syncAccUI();
+const accEl=$('#acc');function syncAccUI(){accEl.querySelectorAll('button').forEach(b=>b.classList.toggle('on',(b.dataset.acc==='on')===!!S.acc));if(outfitCtx)applyOutfitToBuiltIn(outfitCtx,S.outfit)}syncAccUI();
 accEl.addEventListener('click',e=>{const b=e.target.closest('button');if(b){S.acc=b.dataset.acc==='on';syncAccUI();save()}});
 
 const mdlEl=$('#mdl');function syncMdlUI(){mdlEl.querySelectorAll('button').forEach(b=>b.classList.toggle('on',b.dataset.m===S.modelMode))}syncMdlUI();
@@ -1475,12 +1701,10 @@ function loop(){
   blanket.position.set(lying?-6.38:-6.05,lying?.78:.6,-5.6);blanket.scale.set(lying?1.8:1,lying?.6:1,1);
   const r=pose(pname,t,walkPh);
   if(react&&!lying)overlay(r,react.k,t);
-  // head toward camera
   if(!lying&&pname!=='walk'&&pname!=='dance'){ch.updateMatrixWorld();camLocal.copy(camera.position);ch.worldToLocal(camLocal);const yaw=clamp(Math.atan2(camLocal.x,camLocal.z),-1.1,1.1);
    if(Math.abs(yaw)<1.1&&camera.position.distanceTo(ch.position)<12){r.head=(r.head||[0,0,0]).slice();r.head[1]+=yaw*.55;r.neck=[(r.neck||Z)[0],yaw*.3,(r.neck||Z)[2]]}}
   applyPose(r,Math.min(1,dt*(pname==='walk'?12:6)));
   lieK+=((lying?1:0)-lieK)*Math.min(1,dt*3);body.rotation.x=-PI/2*lieK;
-  // expressions
   const em=vrm.expressionManager;
   for(const k in exT)exT[k]=0;
   if(lying){exT.relaxed=.6}else{if(S.mood>70)exT.happy=.3;else if(S.mood<30)exT.sad=.5;else exT.relaxed=.15;if(S.energy<20)exT.relaxed=.5}
@@ -1491,7 +1715,6 @@ function loop(){
    const talking=!bub.think&&bub.shown<bub.text.length;em.setValue('aa',talking?Math.abs(Math.sin(t*17))*.55:(pname==='eat'?Math.max(0,Math.sin(t*2.2-1.4))*.35:0));em.setValue('oh',talking?Math.abs(Math.sin(t*11))*.25:0)}
   if(vrm.lookAt){if(lying){vrm.lookAt.target=null}else if(!vrm.lookAt.target)vrm.lookAt.target=camera}
   vrm.update(dt);
-  // vertical fit
   let err=0;
   if(act.stage!=='go'&&(lying||['sit','eat','dangle'].includes(pname))&&act.pl&&act.pl.mode==='hips'){vrm.humanoid.getRawBoneNode('hips').getWorldPosition(w);err=act.pl.hy-w.y}
   else{vrm.humanoid.getRawBoneNode('leftFoot').getWorldPosition(w);vrm.humanoid.getRawBoneNode('rightFoot').getWorldPosition(w2);err=groundY(ch.position)+ankleRest-Math.min(w.y,w2.y)}
@@ -1499,7 +1722,6 @@ function loop(){
   let bounce=0;if(react&&react.k==='jump'){const p=(now-react.t0)/1000;bounce=p<1.4?Math.max(0,Math.sin(p*PI*2.8))*.22:0}
   body.position.y=yOff+bounce;
   blob.position.set(ch.position.x,groundY(ch.position)+.02,ch.position.z);
-  // bubble
   if(bub.text&&now<bub.until){if(!bub.think&&frame%2===0)bub.shown=Math.min(bub.text.length,bub.shown+1);
    vrm.humanoid.getRawBoneNode('head').getWorldPosition(w);w.y+=.42;w.project(camera);
    const vis=w.z<1;bubEl.style.opacity=vis?1:0;bubEl.style.left=((w.x+1)/2*innerWidth)+'px';bubEl.style.top=((1-w.y)/2*innerHeight)+'px';
