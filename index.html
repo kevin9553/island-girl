@@ -137,6 +137,7 @@ import {EffectComposer} from 'three/addons/postprocessing/EffectComposer.js';
 import {RenderPass} from 'three/addons/postprocessing/RenderPass.js';
 import {UnrealBloomPass} from 'three/addons/postprocessing/UnrealBloomPass.js';
 import {OutputPass} from 'three/addons/postprocessing/OutputPass.js';
+import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 
 const $=s=>document.querySelector(s), R=Math.random, PI=Math.PI, clamp=(v,a,b)=>Math.max(a,Math.min(b,v)), V=(x,y,z)=>new THREE.Vector3(x,y,z);
 const pick=a=>a[Math.floor(R()*a.length)];
@@ -532,17 +533,6 @@ const ropeMat=M(0xc2a374,{roughness:.9});
 const ropeA=add(new THREE.CylinderGeometry(.014,.014,2.24,6),ropeMat,2.82,.36,11.3);ropeA.rotation.set(PI/2-.22,0,0);
 const ropeB=add(new THREE.CylinderGeometry(.014,.014,2.44,6),ropeMat,4.18,.34,13.6);ropeB.rotation.set(PI/2-.24,0,0);
 
-const fcol=[0xff6f91,0xffd23f,0xff9f1c,0xc77dff,0xffffff];
-for(let i=0;i<32;i++){const x=6.2+(R()-.5)*1.9,z=2.6+(R()-.5)*1.3;add(new THREE.CylinderGeometry(.012,.012,.3,4),M(0x3f8a3a),x,.15,z,{cast:false});add(new THREE.SphereGeometry(.07,8,6),M(pick(fcol),{roughness:.5}),x,.32,z)}
-for(const[fx,fz]of[[-8.6,-2.2],[-4.1,-6.8],[7.4,-5.4],[8.5,4.9],[-9.0,4.2]]){
- const fg=new THREE.Group();fg.position.set(fx,0,fz);scene.add(fg);
- for(let b=0;b<7;b++){
-  const ba=b/7*PI*2+R()*.3;
-  const frond=add(new THREE.SphereGeometry(.45,8,6),leaf,Math.cos(ba)*.22,.16,Math.sin(ba)*.22,{to:fg});
-  frond.scale.set(.28,.06,1.15);frond.rotation.order='YXZ';frond.rotation.set(.45,ba,0);
- }
-}
-
 // palms (curved trunks, alpha-mapped fronds)
 const palms=[[-8.7,1.2,.5],[7.6,-6,.4],[8.2,5.8,.6],[-2,-8.6,.45],[-9.2,4.8,.5],[1.5,-5.2,.3]];
 const palmCrowns=[];
@@ -573,6 +563,79 @@ for(const[x,z,lean]of palms){
  const nf=11;for(let k=0;k<nf;k++){const f=new THREE.Mesh(frondGeos[k%3],frondMat);f.rotation.order='YXZ';f.rotation.y=k/nf*PI*2+R()*.3;f.rotation.x=-.15+R()*.35;f.rotation.z=(R()-.5)*.3;f.castShadow=true;f.receiveShadow=true;crown.add(f)}
  for(let k=0;k<3;k++){const cn=new THREE.Mesh(new THREE.SphereGeometry(.12,10,8),M(0x5b4022,{roughness:.6}));cn.position.set(Math.sin(k*2.1)*.17,-.2,Math.cos(k*2.1)*.17);cn.castShadow=true;crown.add(cn)}
 }
+/* ---------- realistic flowers: hibiscus shrubs, daisy bed, fallen plumeria ---------- */
+function cTex(w,h,draw){const c=document.createElement('canvas');c.width=w;c.height=h;draw(c.getContext('2d'),w,h);const t=new THREE.CanvasTexture(c);t.colorSpace=THREE.SRGBColorSpace;t.anisotropy=4;return t}
+const petalTex=cTex(128,128,(x,w,h)=>{const g=x.createLinearGradient(0,h,0,0);g.addColorStop(0,'#3a0610');g.addColorStop(.2,'#b9a9a9');g.addColorStop(.55,'#f2f2f2');g.addColorStop(1,'#ffffff');x.fillStyle=g;x.fillRect(0,0,w,h);
+ x.globalAlpha=.16;x.strokeStyle='#000';x.lineWidth=1.2;for(let i=0;i<17;i++){x.beginPath();x.moveTo(w/2,h);x.bezierCurveTo(w/2+(i-8)*3,h*.6,w/2+(i-8)*6,h*.3,w/2+(i-8)*8.5,0);x.stroke()}
+ x.globalAlpha=.25;x.fillStyle='#fff';x.fillRect(0,0,w,4)});
+const plumTex=cTex(64,64,(x,w,h)=>{const g=x.createLinearGradient(0,h,0,0);g.addColorStop(0,'#f2b51e');g.addColorStop(.35,'#fbe7a0');g.addColorStop(.6,'#fffaf0');g.addColorStop(1,'#ffffff');x.fillStyle=g;x.fillRect(0,0,w,h)});
+const daisyTex=cTex(32,64,(x,w,h)=>{const g=x.createLinearGradient(0,h,0,0);g.addColorStop(0,'#d8d0c0');g.addColorStop(.3,'#ffffff');g.addColorStop(1,'#ffffff');x.fillStyle=g;x.fillRect(0,0,w,h);x.globalAlpha=.12;x.fillStyle='#000';x.fillRect(w/2-.5,0,1,h)});
+const leafTex=cTex(64,128,(x,w,h)=>{x.clearRect(0,0,w,h);x.beginPath();x.moveTo(w/2,h);x.bezierCurveTo(w*1.02,h*.72,w*.86,h*.18,w/2,0);x.bezierCurveTo(w*.14,h*.18,-w*.02,h*.72,w/2,h);x.closePath();
+ const g=x.createLinearGradient(0,0,w,0);g.addColorStop(0,'#1f5a1c');g.addColorStop(.5,'#3f8a2c');g.addColorStop(1,'#245f1e');x.fillStyle=g;x.fill();x.save();x.clip();
+ x.strokeStyle='rgba(190,220,140,.55)';x.lineWidth=1.6;x.beginPath();x.moveTo(w/2,h);x.lineTo(w/2,2);x.stroke();x.lineWidth=.9;x.strokeStyle='rgba(170,210,120,.35)';
+ for(let i=1;i<9;i++){const y=h-i*h/9.5;x.beginPath();x.moveTo(w/2,y);x.quadraticCurveTo(w*.75,y-8,w*.95,y-16);x.moveTo(w/2,y);x.quadraticCurveTo(w*.25,y-8,w*.05,y-16);x.stroke()}x.restore()});
+const soilTex=cTex(128,128,(x,w,h)=>{x.fillStyle='#4a3524';x.fillRect(0,0,w,h);for(let i=0;i<1400;i++){x.fillStyle=pick(['rgba(30,20,12,.5)','rgba(110,85,60,.35)','rgba(70,52,36,.6)']);x.fillRect(R()*w,R()*h,1+R()*2.5,1+R()*2.5)}});
+soilTex.wrapS=soilTex.wrapT=THREE.RepeatWrapping;
+function petalGeo(len,wid,cup,twist=0){const s=new THREE.Shape();s.moveTo(0,0);s.bezierCurveTo(wid*.6,len*.12,wid*.66,len*.72,0,len);s.bezierCurveTo(-wid*.66,len*.72,-wid*.6,len*.12,0,0);
+ const g=new THREE.ShapeGeometry(s,10),p=g.attributes.position,uv=g.attributes.uv;
+ for(let i=0;i<p.count;i++){const x=p.getX(i),y=p.getY(i),t=y/len;uv.setXY(i,x/wid+.5,t);const tw=twist*t,ca=Math.cos(tw),sa=Math.sin(tw);
+  const up=cup*t*t*1.4+(x*x)/(wid*wid)*cup*.9-cup*Math.pow(Math.max(0,t-.8)/.2,2)*.6;p.setXYZ(i,x*ca,up+x*sa*.4,y*.98)}
+ g.computeVertexNormals();return g}
+function headGeo(n,len,wid,cup,tilt,twist=0){const parts=[];for(let k=0;k<n;k++){const g=petalGeo(len*(.92+R()*.12),wid,cup,twist);g.rotateX(-tilt);g.rotateY(k/n*PI*2+R()*.12);g.translate(0,k*.0006,0);parts.push(g)}return mergeGeometries(parts)}
+function leafGeo(){const g=new THREE.PlaneGeometry(1,1,2,6);g.translate(0,.5,0);const p=g.attributes.position;for(let i=0;i<p.count;i++){const x=p.getX(i),y=p.getY(i);p.setXYZ(i,x*.55,-y*y*.35+Math.abs(x)*.18,y)}g.computeVertexNormals();return g}
+const leafMat=new THREE.MeshStandardMaterial({map:leafTex,alphaTest:.5,side:THREE.DoubleSide,roughness:.45,metalness:0});
+const petalMat=new THREE.MeshPhysicalMaterial({map:petalTex,side:THREE.DoubleSide,roughness:.5,sheen:.8,sheenRoughness:.4,sheenColor:new THREE.Color(0xffffff)});
+const plumMat=new THREE.MeshPhysicalMaterial({map:plumTex,side:THREE.DoubleSide,roughness:.4,sheen:.5,sheenColor:new THREE.Color(0xffffff)});
+const daisyMat=new THREE.MeshStandardMaterial({map:daisyTex,side:THREE.DoubleSide,roughness:.6});
+const stamenG=(()=>{const a=new THREE.CylinderGeometry(.0028,.004,.085,6);a.translate(0,.0425,0);a.rotateX(.42);const parts=[a];for(let i=0;i<9;i++){const s=new THREE.SphereGeometry(.0055,6,4);s.translate((R()-.5)*.016,.075+R()*.012,.032+(R()-.5)*.012);parts.push(s)}return mergeGeometries(parts)})();
+const stamenMat=new THREE.MeshStandardMaterial({color:0xf2c040,roughness:.5,emissive:0x402000,emissiveIntensity:.3});
+const discG=new THREE.SphereGeometry(.009,10,6);discG.scale(1,.45,1);
+const discMat=new THREE.MeshStandardMaterial({color:0xd99a12,roughness:.85});
+const stemG=new THREE.CylinderGeometry(.0026,.0034,1,5);stemG.translate(0,.5,0);
+const stemMat=new THREE.MeshStandardMaterial({color:0x3d7a2a,roughness:.7});
+const HIB=headGeo(5,.1,.095,.03,.5,.25),PLUM=headGeo(5,.042,.03,.008,.25,.9),DAISY=headGeo(15,.03,.009,.004,.18),LEAF=leafGeo();
+// garden bed
+const GP=V(6.2,0,2.7);
+{const bed=new THREE.Mesh(new THREE.CircleGeometry(1,40).rotateX(-PI/2),new THREE.MeshStandardMaterial({map:soilTex,roughness:1,transparent:true,alphaMap:softTex}));bed.scale.set(1.25,1,.85);bed.position.set(GP.x,.012,GP.z+.1);bed.receiveShadow=true;scene.add(bed);
+ for(let i=0;i<22;i++){const a=i/22*PI*2;const st=add(new THREE.DodecahedronGeometry(.055+R()*.03,1),M(0xd2ccbf,{map:rockTex,roughness:.95}),GP.x+Math.cos(a)*1.32,.03,GP.z+.1+Math.sin(a)*.92);st.scale.y=.6;st.rotation.set(R(),R(),R())}}
+// leafy shrubs (hibiscus around the bed + ground cover near palms/hut)
+const shrubs=[[5.55,3.2,.42,.72,1],[6.9,3.3,.4,.68,1],[6.2,3.55,.34,.58,1],[-8.6,-2.2,.35,.5,0],[-4.1,-6.8,.3,.45,0],[7.4,-5.4,.34,.5,0],[8.5,4.9,.36,.52,0],[-9.0,4.2,.32,.48,0]];
+const leafCount=shrubs.reduce((s,b)=>s+(b[4]?240:150),0),hibCount=shrubs.filter(b=>b[4]).length*8;
+const leafIM=new THREE.InstancedMesh(LEAF,leafMat,leafCount),hibIM=new THREE.InstancedMesh(HIB,petalMat,hibCount),stamIM=new THREE.InstancedMesh(stamenG,stamenMat,hibCount);
+leafIM.castShadow=true;leafIM.receiveShadow=true;hibIM.castShadow=true;
+{const o=new THREE.Object3D(),col=new THREE.Color(),dir=V(),hibCols=[0xd8102a,0xff4f6e,0xff7a2e,0xf2c230,0xe8355e];let li=0,hi=0;
+ for(const[bx,bz,r,h,fl]of shrubs){const n=fl?240:150;
+  for(let i=0;i<n;i++){dir.set(R()*2-1,R()*.95+.05,R()*2-1).normalize();const k=.45+.55*Math.cbrt(R());
+   o.position.set(bx+dir.x*r*k,h*.5+dir.y*h*.55*k-.06,bz+dir.z*r*k);o.position.y=Math.max(.04,o.position.y);
+   o.lookAt(o.position.x+dir.x,o.position.y+dir.y*.6+.25,o.position.z+dir.z);o.rotateZ((R()-.5)*1.2);o.scale.setScalar(.1+R()*.08);o.updateMatrix();leafIM.setMatrixAt(li,o.matrix);
+   leafIM.setColorAt(li,col.setHSL(.27+R()*.05,.55,.42+R()*.2));li++}
+  if(fl)for(let i=0;i<8;i++){dir.set(R()*2-1,R()*.7+.25,R()*2-1).normalize();
+   o.position.set(bx+dir.x*r*1.02,h*.5+dir.y*h*.55,bz+dir.z*r*1.02);o.lookAt(o.position.x+dir.x,o.position.y+dir.y+.3,o.position.z+dir.z);o.rotateX(PI/2);o.rotateY(R()*PI*2);o.scale.setScalar(.9+R()*.4);o.updateMatrix();
+   hibIM.setMatrixAt(hi,o.matrix);stamIM.setMatrixAt(hi,o.matrix);hibIM.setColorAt(hi,col.setHex(pick(hibCols)));hi++}}
+ scene.add(leafIM,hibIM,stamIM);}
+// daisy / wildflower bed with wind sway
+const DN=46,daisyIM=new THREE.InstancedMesh(DAISY,daisyMat,DN),discIM=new THREE.InstancedMesh(discG,discMat,DN),dStemIM=new THREE.InstancedMesh(stemG,stemMat,DN),dLeafIM=new THREE.InstancedMesh(LEAF,leafMat,DN*2);
+daisyIM.castShadow=true;dLeafIM.castShadow=true;
+const daisies=[];
+{const col=new THREE.Color(),dCols=[0xffffff,0xffffff,0xf6e9ff,0xffd6e6,0xd9c2ff,0xfff2b3],o=new THREE.Object3D();
+ for(let i=0;i<DN;i++){let x,z;do{x=GP.x+(R()-.5)*2.2;z=GP.z+(R()-.5)*1.2}while(((x-GP.x)/1.15)**2+((z-GP.z-.05)/.78)**2>1||z>3.05);
+  const hgt=.12+R()*.16;daisies.push({x,z,h:hgt,ph:R()*6.28,yaw:R()*6.28,tilt:.25+R()*.35});daisyIM.setColorAt(i,col.setHex(pick(dCols)));
+  for(let j=0;j<2;j++){o.position.set(x,.01,z);o.rotation.set(0,R()*6.28,0);o.rotateX(-.9-R()*.3);o.scale.setScalar(.07+R()*.04);o.updateMatrix();dLeafIM.setMatrixAt(i*2+j,o.matrix);dLeafIM.setColorAt(i*2+j,col.setHSL(.28,.5,.45+R()*.15))}}
+ scene.add(daisyIM,discIM,dStemIM,dLeafIM);}
+const _o=new THREE.Object3D(),_h=new THREE.Object3D();
+function swayFlowers(t){
+ for(let i=0;i<DN;i++){const d=daisies[i];const wx=Math.sin(t*1.7+d.ph+d.x*.8)*.09,wz=Math.cos(t*1.3+d.ph)*.06;
+  _o.position.set(d.x,0,d.z);_o.rotation.set(wx,0,wz);_o.scale.set(1,d.h,1);_o.updateMatrix();dStemIM.setMatrixAt(i,_o.matrix);
+  _h.position.set(d.x+Math.sin(wz)*-d.h*1,d.h*Math.cos(wx),d.z+Math.sin(wx)*d.h);_h.rotation.set(0,d.yaw,0);_h.rotateX(-d.tilt+wx*.5);_h.scale.setScalar(1);_h.updateMatrix();
+  daisyIM.setMatrixAt(i,_h.matrix);discIM.setMatrixAt(i,_h.matrix)}
+ dStemIM.instanceMatrix.needsUpdate=daisyIM.instanceMatrix.needsUpdate=discIM.instanceMatrix.needsUpdate=true;
+}
+swayFlowers(0);
+// fallen plumeria blossoms under the palms
+{const fp=[];for(const[x,z]of palms)for(let i=0;i<4;i++){const a=R()*6.28,r=.6+R()*1.4;fp.push([x+Math.cos(a)*r,z+Math.sin(a)*r])}
+ const pIM=new THREE.InstancedMesh(PLUM,plumMat,fp.length),o=new THREE.Object3D(),col=new THREE.Color();
+ fp.forEach(([x,z],i)=>{o.position.set(x,terrH(x,z)+.012,z);o.rotation.set((R()-.5)*.3,R()*6.28,(R()-.5)*.3);o.scale.setScalar(.9+R()*.4);o.updateMatrix();pIM.setMatrixAt(i,o.matrix);pIM.setColorAt(i,col.setHex(R()<.25?0xffd0dc:0xffffff))});
+ pIM.castShadow=true;scene.add(pIM);}
 const rockMat=M(0x889092,{map:rockTex,bumpMap:rockTex,bumpScale:.05,roughness:.92,flatShading:true});
 for(const[x,z,s]of[[-9.8,-3,.52],[9.5,1,.42],[-6.5,9,.62],[6.8,-8,.48],[10.2,-4,.38]]){const r=add(new THREE.DodecahedronGeometry(s,1),rockMat,x,s*.38,z);r.rotation.set(R(),R(),R())}
 
@@ -1305,7 +1368,7 @@ function env(t){
  for(const s of clouds){s.material.color.copy(c1);const aa=s.userData.a+t*.0015;s.position.x=Math.cos(aa)*s.userData.d;s.position.z=Math.sin(aa)*s.userData.d}
  if(HI){const u=water.material.uniforms;u.time.value=t*.45;u.sunDirection.value.copy(night?MD:SD);u.sunColor.value.copy(sun.color).multiplyScalar(night?.45:1);u.waterColor.value.setHex(night?0x02141e:0x0a4f63)}
  else{waterU.time.value=t;waterU.sunDir.value.copy(night?MD:SD);waterU.sunCol.value.copy(sun.color);waterU.waterCol.value.setHex(night?0x0d3b54:0x138fa3);waterU.deepCol.value.setHex(night?0x051b2b:0x094d66)}
- terrU.time.value=t;grassU.time.value=t;
+ terrU.time.value=t;grassU.time.value=t;swayFlowers(t);
  if(bloom)bloom.strength=night?.55:.2;
  if(Math.abs(h-lastEnvH)>.2&&performance.now()-lastEnvT>800){updateEnv();lastEnvH=h;lastEnvT=performance.now()}
  const lit=h>=17.5||h<1||act.k==='fire';flame.visible=lit;fireU.uTime.value=t;
