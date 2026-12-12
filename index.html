@@ -748,7 +748,7 @@ function overlay(r,k,t){
  else if(k==='shy'){r.head=[.15,0,.18];r.neck=[.05,0,.06];r.leftUpperArm=[-.55,0,-1.2];r.rightUpperArm=[-.55,0,1.2];r.leftLowerArm=[0,-1.3,0];r.rightLowerArm=[0,1.3,0]}
  else if(k==='nod'){r.head=[.12+.1*Math.sin(t*8),0,0]}
 }
-function applyPose(r,k){for(const b of BONES){const n=vrm.humanoid.getNormalizedBoneNode(b);if(!n)continue;const v=r[b]||Z;_e.set(v[0],v[1],v[2]);_q.setFromEuler(_e);n.quaternion.slerp(_q,k)}}
+function applyPose(r,k){const f=(vrm.meta&&vrm.meta.metaVersion==='0')?-1:1;for(const b of BONES){const n=vrm.humanoid.getNormalizedBoneNode(b);if(!n)continue;const v=r[b]||Z;_e.set(v[0]*f,v[1],v[2]*f);_q.setFromEuler(_e);n.quaternion.slerp(_q,k)}}
 
 /* ---------- behaviour ---------- */
 let act={k:'idle',stage:'do',path:[],until:T()+5,pl:null},react=null,walkPh=0,lastAct='idle';
