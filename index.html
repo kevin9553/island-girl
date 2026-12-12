@@ -102,14 +102,17 @@ button:focus-visible,input:focus-visible{outline:3px solid var(--accent);outline
 </style>
 <div id="dress" class="sheet pn">
  <header><h3>為<span class="hn">小悠</span>換裝</h3><button class="x" data-close="dress" aria-label="關閉">關閉</button></header>
- <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px">
-  <span class="hint" style="margin:0">共 9 套造型，點擊即可換裝</span>
-  <div class="seg" id="curveSeg"><button type="button" data-cv="on" style="min-height:34px;padding:0 10px;font-size:12px">曲線強調：開</button><button type="button" data-cv="off" style="min-height:34px;padding:0 10px;font-size:12px">自然</button></div>
+ <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:6px;flex-wrap:wrap">
+  <span class="hint" style="margin:0">共 21 套造型，點擊即可換裝</span>
+  <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap">
+   <div class="seg" id="coatSeg"><button type="button" data-ct="wear" style="min-height:34px;padding:0 10px;font-size:12px">穿外套</button><button type="button" data-ct="off" style="min-height:34px;padding:0 10px;font-size:12px">脫外套</button></div>
+   <div class="seg" id="curveSeg"><button type="button" data-cv="on" style="min-height:34px;padding:0 10px;font-size:12px">曲線強調：開</button><button type="button" data-cv="off" style="min-height:34px;padding:0 10px;font-size:12px">自然</button></div>
+  </div>
  </div>
  <div class="row" style="margin:6px 0 10px">
   <label for="bustSlider" style="font-size:13px;margin-bottom:4px">胸部大小</label>
   <div class="slider-box">
-   <input id="bustSlider" type="range" min="0.75" max="1.45" step="0.05" value="1">
+   <input id="bustSlider" type="range" min="0.5" max="2.4" step="0.05" value="1">
    <span class="slider-val" id="bustVal">100%</span>
   </div>
  </div>
@@ -161,14 +164,14 @@ const TEST=location.hash==='#test';
 
 /* ---------- save ---------- */
 const KEY='island-girl-v2';
-const fresh=()=>({name:'小悠',day:1,min:8*60,hunger:70,energy:85,mood:60,aff:20,mem:[],chat:[],speed:1,flowerDay:0,lastEat:0,acc:true,modelMode:'vrm',outfit:'sunhat',curveFit:true,bustScale:1.0,bustMotion:1.0});
+const fresh=()=>({name:'小悠',day:1,min:8*60,hunger:70,energy:85,mood:60,aff:20,mem:[],chat:[],speed:1,flowerDay:0,lastEat:0,acc:true,modelMode:'vrm',outfit:'sunhat',curveFit:true,bustScale:1.0,bustMotion:1.0,coatOff:false});
 let S=fresh();
 try{const s=JSON.parse(localStorage.getItem(KEY)||'null');if(s&&typeof s.day==='number')S=Object.assign(fresh(),s)}catch(e){}
 const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}};
 const T=()=>(S.day-1)*1440+S.min, hour=()=>S.min/60;
 const bustMotion=()=>{const v=Number(S.bustMotion);return clamp(Number.isFinite(v)?v:1,0,2)};
 
-/* ---------- wardrobe presets (9 distinct styles & silhouettes) ---------- */
+/* ---------- wardrobe presets (21 distinct styles & silhouettes) ---------- */
 const OUTFITS=[
  {
   id:'sunhat',
@@ -232,6 +235,90 @@ const OUTFITS=[
   desc:'青綠針織背心＋沙米短褲＋橄欖綠斜背包',
   swatches:['#3c9992','#e6d5b8','#73824c'],
   say:'背好斜背包，準備去島上各處探險了！'
+ },
+ {
+  id:'strapless_beach',
+  name:'椰風平口小可愛',
+  desc:'珊瑚白平口小可愛＋熱帶淺藍短褲＋草帽',
+  swatches:['#fff7f0','#6ec6db','#eac98b'],
+  say:'平口小可愛超透氣！陽光灑在肩膀上暖洋洋的～'
+ },
+ {
+  id:'maid_cafe',
+  name:'海島女僕圍裙裝',
+  desc:'黑底荷葉邊洋裝＋純白蕾絲圍裙＋雙馬尾髮花',
+  swatches:['#262830','#ffffff','#ff8598'],
+  say:'歡迎回來，旅人！今天想喝椰子汁還是吃芒果點心呢？'
+ },
+ {
+  id:'sporty_tank',
+  name:'晨跑運動背心裝',
+  desc:'薄荷綠緊身運動背心＋深灰活力短褲＋斜背包',
+  swatches:['#48c9b0','#3b424c','#f5d0ba'],
+  say:'換上運動背心了！等一下要不要一起沿著沙灘慢跑？'
+ },
+ {
+  id:'qipao_island',
+  name:'青花瓷短旗袍',
+  desc:'青花藍立領短旗袍＋金邊滾飾＋珊瑚髮花',
+  swatches:['#2d6ea3','#f7fbff','#e6b85c'],
+  say:'這件改良式短旗袍好典雅，轉身時裙襬剛剛好呢～'
+ },
+ {
+  id:'overalls_denim',
+  name:'向日葵丹寧吊帶褲',
+  desc:'鵝黃條紋短袖＋水洗丹寧吊帶短褲＋草帽',
+  swatches:['#ffd452','#4b749f','#eac98b'],
+  say:'穿上吊帶短褲就想去照顧花圃跟採果子了！'
+ },
+ {
+  id:'starlight_gown',
+  name:'星夜露肩小禮服',
+  desc:'深海寶藍露肩百褶洋裝＋銀金腰飾＋髮花',
+  swatches:['#1e3d78','#4f86d9','#ffe082'],
+  say:'晚上的營火跟星空配上這件小禮服，是不是很特別？'
+ },
+ {
+  id:'academy_blazer',
+  name:'海風學院西裝制服',
+  desc:'格紋百褶裙＋深藍學院西裝外套＋酒紅領結',
+  swatches:['#23334d','#8c3b4a','#f7f5f0'],
+  say:'換上學院制服了！今天要不要一起在木屋前上課呢？'
+ },
+ {
+  id:'bunny_resort',
+  name:'海島兔女郎裝',
+  desc:'絲絨黑高腰緊身衣＋兔耳髮箍＋白領結飾',
+  swatches:['#202229','#ffffff','#ff708d'],
+  say:'戴上兔耳髮箍了！是不是和平常的樣子很不一樣？'
+ },
+ {
+  id:'neko_hoodie',
+  name:'貓耳海鹽針織裝',
+  desc:'粉白貓耳針織＋百褶短裙＋鈴鐺蝴蝶結',
+  swatches:['#ffd6e0','#ffffff','#62b6cb'],
+  say:'喵～戴上貓耳之後，連海風吹過來的聲音都聽得更清楚了！'
+ },
+ {
+  id:'tropical_bikini',
+  name:'熱帶扶桑比基尼',
+  desc:'扶桑紅比基尼上衣＋白蕾絲花邊泳褲＋草帽',
+  swatches:['#ff4d6d','#ffffff','#eac98b'],
+  say:'這套扶桑花比基尼超有南國渡假感！好想去沙灘曬太陽～'
+ },
+ {
+  id:'pearl_halter_bikini',
+  name:'珍珠白掛脖比基尼',
+  desc:'純白掛脖綁帶比基尼＋海藍細帶下身＋髮花',
+  swatches:['#fffdf9','#3fa7c4','#ffd166'],
+  say:'純白掛脖比基尼搭配碧藍海水，看起來好清爽呀！'
+ },
+ {
+  id:'cherry_frill_swim',
+  name:'甜櫻荷葉邊泳裝',
+  desc:'櫻花粉荷葉邊比基尼＋薄紗小裙襬＋草帽',
+  swatches:['#ff8fab','#ffe5ec','#eac98b'],
+  say:'荷葉邊泳裝隨海風輕輕飄動，轉圈圈的時候好可愛！'
  }
 ];
 
@@ -413,7 +500,7 @@ function makeWaterNormals(){
  const ws=[];for(let i=0;i<16;i++){const fa=Math.round((R()-.5)*(4+i*1.6)),fb=Math.round((R()-.5)*(4+i*1.6));ws.push([fa||1,fb,R()*6.283,1/(1+i*.45)])}
  for(let j=0;j<N;j++)for(let i=0;i<N;i++){let v=0;for(const w of ws)v+=Math.sin((w[0]*i+w[1]*j)/N*6.2832+w[2])*w[3];h[j*N+i]=v}
  for(let j=0;j<N;j++)for(let i=0;i<N;i++){const l=h[j*N+(i+N-1)%N],r=h[j*N+(i+1)%N],u=h[((j+N-1)%N)*N+i],d=h[((j+1)%N)*N+i];const nx=(l-r)*1.4,ny=(u-d)*1.4,L=Math.hypot(nx,ny,1),k=(j*N+i)*4;
-  img.data[k]=(nx/L*.5+.5)*255;img.data[k+1]=(ny/L*.5+.5)*255;img.data[k+2]=(1/L*.5+.5)*255;img.data[k+3]=255}
+ img.data[k]=(nx/L*.5+.5)*255;img.data[k+1]=(ny/L*.5+.5)*255;img.data[k+2]=(1/L*.5+.5)*255;img.data[k+3]=255}
  x.putImageData(img,0,0);const t=new THREE.CanvasTexture(c);t.wrapS=t.wrapT=THREE.RepeatWrapping;return t;
 }
 if(HI){
@@ -518,7 +605,6 @@ add(new THREE.CircleGeometry(.9,32).rotateX(-PI/2),M(0x5aa6b8,{roughness:.6}),-5
 add(new THREE.BoxGeometry(.5,.7,.4),wood,-4.2,.5,-6.1);add(new THREE.SphereGeometry(.12,12,8),M(0xff8fa3,{roughness:.6}),-4.2,.95,-6.1);
 const lamp=add(new THREE.BoxGeometry(.18,.26,.18),M(0xffe0a0,{emissive:0xffb050,emissiveIntensity:0,roughness:.3}),-3.62,1.9,-2.35);
 const lampL=new THREE.PointLight(0xffb060,0,9,2);lampL.position.set(-3.6,1.8,-2.1);scene.add(lampL);const inL=new THREE.PointLight(0xffc890,0,7,2);inL.position.set(-5.4,2,-4.2);scene.add(inL);
-
 
 add(new THREE.BoxGeometry(1.6,.08,.45),wood,1.5,.44,6.15);add(new THREE.BoxGeometry(1.6,.4,.06),wood,1.5,.72,5.9);
 for(const x of[.8,2.2])add(new THREE.BoxGeometry(.08,.44,.4),dark,x,.22,6.15);
@@ -653,7 +739,7 @@ const HIB=headGeo(5,.1,.095,.03,.5,.25),PLUM=headGeo(5,.042,.03,.008,.25,.9),DAI
 const GP=V(6.2,0,2.7);
 {const bed=new THREE.Mesh(new THREE.CircleGeometry(1,40).rotateX(-PI/2),new THREE.MeshStandardMaterial({map:soilTex,roughness:1,transparent:true,alphaMap:softTex}));bed.scale.set(1.25,1,.85);bed.position.set(GP.x,.012,GP.z+.1);bed.receiveShadow=true;scene.add(bed);
  for(let i=0;i<22;i++){const a=i/22*PI*2;const st=add(new THREE.DodecahedronGeometry(.055+R()*.03,1),M(0xd2ccbf,{map:rockTex,roughness:.95}),GP.x+Math.cos(a)*1.32,.03,GP.z+.1+Math.sin(a)*.92);st.scale.y=.6;st.rotation.set(R(),R(),R())}}
-// leafy shrubs (hibiscus around the bed + ground cover near palms/hut)
+// leafy shrubs
 const shrubs=[[5.55,3.2,.42,.72,1],[6.9,3.3,.4,.68,1],[6.2,3.55,.34,.58,1],[-8.6,-2.2,.35,.5,0],[-4.1,-6.8,.3,.45,0],[7.4,-5.4,.34,.5,0],[8.5,4.9,.36,.52,0],[-9.0,4.2,.32,.48,0]];
 const leafCount=shrubs.reduce((s,b)=>s+(b[4]?240:150),0),hibCount=shrubs.filter(b=>b[4]).length*8;
 const leafIM=new THREE.InstancedMesh(LEAF,leafMat,leafCount),hibIM=new THREE.InstancedMesh(HIB,petalMat,hibCount),stamIM=new THREE.InstancedMesh(stamenG,stamenMat,hibCount);
@@ -691,32 +777,29 @@ swayFlowers(0);
  const pIM=new THREE.InstancedMesh(PLUM,plumMat,fp.length),o=new THREE.Object3D(),col=new THREE.Color();
  fp.forEach(([x,z],i)=>{o.position.set(x,terrH(x,z)+.012,z);o.rotation.set((R()-.5)*.3,R()*6.28,(R()-.5)*.3);o.scale.setScalar(.9+R()*.4);o.updateMatrix();pIM.setMatrixAt(i,o.matrix);pIM.setColorAt(i,col.setHex(R()<.25?0xffd0dc:0xffffff))});
  pIM.castShadow=true;scene.add(pIM);}
+
 /* ---------- dining set: plank table, chair, rattan mat, ceramics, fruit, juice glass, candle jar ---------- */
 {
  const TX=4.6,TZ=-2.6,TY=.76;const g=new THREE.Group();scene.add(g);
  const A=(geo,mat,x,y,z,o={})=>{const m=new THREE.Mesh(geo,mat);m.position.set(x,y,z);m.castShadow=o.cast!==false;m.receiveShadow=true;if(o.r)m.rotation.set(...o.r);(o.to||g).add(m);return m};
  const teak=makeWoodTextures('#d8a06a','#8a5a32',true);teak.map.repeat.set(1,1);const tone=c=>M(c,{map:teak.map,bumpMap:teak.bump,bumpScale:.02,roughness:.62});
  const plankMats=[tone(0xffd9b0),tone(0xf0c89a),tone(0xffe4c2),tone(0xe8bb8a)];
- // table top: 5 planks with small gaps, rounded feel via slight height jitter
  for(let i=0;i<5;i++)A(new THREE.BoxGeometry(1.32,.045,.152),plankMats[i%4],TX,TY+(R()-.5)*.003,TZ-.32+i*.16);
  const legM=tone(0xd9a878);
  for(const[x,z]of[[-.58,-.33],[.58,-.33],[-.58,.33],[.58,.33]]){const lg=new THREE.BoxGeometry(.065,TY-.03,.065);const p=lg.attributes.position;for(let i=0;i<p.count;i++)if(p.getY(i)<0){p.setX(i,p.getX(i)*.75);p.setZ(i,p.getZ(i)*.75)}lg.computeVertexNormals();A(lg,legM,TX+x,(TY-.03)/2,TZ+z)}
  A(new THREE.BoxGeometry(1.12,.08,.03),legM,TX,TY-.07,TZ-.335);A(new THREE.BoxGeometry(1.12,.08,.03),legM,TX,TY-.07,TZ+.335);
  A(new THREE.BoxGeometry(.03,.08,.62),legM,TX-.585,TY-.07,TZ);A(new THREE.BoxGeometry(.03,.08,.62),legM,TX+.585,TY-.07,TZ);
  A(new THREE.BoxGeometry(1.1,.035,.035),legM,TX,.16,TZ);
- // chair (replaces the stool; she sits at 4.6,-1.7 facing the table)
  const CZ=-1.7,cm=tone(0xe6b585);
  A(new THREE.BoxGeometry(.44,.04,.42),cm,TX,.43,CZ);
  for(const[x,z]of[[-.19,-.18],[.19,-.18],[-.19,.18],[.19,.18]])A(new THREE.BoxGeometry(.04,.43,.04),cm,TX+x,.215,CZ+z);
  for(const x of[-.19,.19])A(new THREE.BoxGeometry(.04,.5,.04),cm,TX+x,.68,CZ+.19);
  for(let i=0;i<3;i++)A(new THREE.BoxGeometry(.36,.05,.02),cm,TX,.62+i*.13,CZ+.195);
  A(new THREE.BoxGeometry(.36,.025,.025),cm,TX,.12,CZ-.18);A(new THREE.BoxGeometry(.36,.025,.025),cm,TX,.12,CZ+.18);
- // rattan placemat
  const matTex=(()=>{const c=document.createElement('canvas');c.width=c.height=128;const x=c.getContext('2d');x.fillStyle='#c9a46a';x.fillRect(0,0,128,128);
   for(let i=0;i<128;i+=8)for(let j=0;j<128;j+=8){const o=((i+j)/8)%2;x.fillStyle=o?'rgba(120,85,40,.35)':'rgba(240,215,160,.35)';x.fillRect(i,j,o?8:4,o?4:8)}
   const t=new THREE.CanvasTexture(c);t.colorSpace=THREE.SRGBColorSpace;t.wrapS=t.wrapT=THREE.RepeatWrapping;t.repeat.set(3,2);return t})();
  const pm=A(new THREE.CylinderGeometry(.21,.21,.006,40),M(0xffffff,{map:matTex,roughness:.95}),TX,TY+.026,TZ+.2);pm.scale.set(1.25,1,.85);
- // ceramic plate (lathe) with cubed mango halves and a fork
  const cer=new THREE.MeshPhysicalMaterial({color:0xf6f2ea,roughness:.18,clearcoat:1,clearcoatRoughness:.08});
  const plate=new THREE.LatheGeometry([V(0,0),V(.07,0),V(.085,.006),V(.11,.016),V(.125,.02),V(.127,.017),V(.11,.012),V(.085,.003),V(0,.003)].map(v=>new THREE.Vector2(v.x,v.y)),40);
  A(plate,cer,TX,TY+.03,TZ+.2);
@@ -725,13 +808,11 @@ swayFlowers(0);
  for(const dx of[-.04,.045]){const mh=A(new THREE.SphereGeometry(.045,20,12,0,PI*2,0,PI/2),mangoM,TX+dx,TY+.035,TZ+.19);mh.scale.set(1,.6,1.35)}
  const steel=new THREE.MeshStandardMaterial({color:0xd8dadc,metalness:1,roughness:.22});
  A(new THREE.BoxGeometry(.012,.004,.14),steel,TX+.15,TY+.033,TZ+.2);for(let i=-1;i<=1;i++)A(new THREE.BoxGeometry(.0025,.004,.03),steel,TX+.15+i*.004,TY+.033,TZ+.12);
- // juice glass with straw (real transmission on high quality)
  const glassM=HI?new THREE.MeshPhysicalMaterial({color:0xffffff,transmission:1,thickness:.01,roughness:.04,ior:1.5,transparent:true}):new THREE.MeshPhysicalMaterial({color:0xddeeff,transparent:true,opacity:.28,roughness:.05});
  const glass=new THREE.LatheGeometry([new THREE.Vector2(0,0),new THREE.Vector2(.028,0),new THREE.Vector2(.03,.005),new THREE.Vector2(.034,.11),new THREE.Vector2(.031,.11),new THREE.Vector2(.027,.008),new THREE.Vector2(0,.008)],32);
  A(glass,glassM,TX+.24,TY+.024,TZ+.05,{cast:false});
  A(new THREE.CylinderGeometry(.029,.025,.075,28),new THREE.MeshPhysicalMaterial({color:0xff9a1a,roughness:.12,clearcoat:1}),TX+.24,TY+.024+.045,TZ+.05,{cast:false});
  const straw=A(new THREE.CylinderGeometry(.003,.003,.16,8),M(0xff5a6a,{roughness:.4}),TX+.25,TY+.13,TZ+.05,{r:[0,0,-.25]});
- // wooden fruit bowl with oranges, mangoes, bananas
  const bowl=new THREE.LatheGeometry([new THREE.Vector2(0,0),new THREE.Vector2(.06,0),new THREE.Vector2(.12,.03),new THREE.Vector2(.15,.075),new THREE.Vector2(.14,.077),new THREE.Vector2(.11,.034),new THREE.Vector2(.055,.012),new THREE.Vector2(0,.012)],36);
  A(bowl,M(0x7a4a28,{map:darkWoodPBR.map,roughness:.5}),TX-.22,TY+.024,TZ-.12);
  const peelTex=(()=>{const c=document.createElement('canvas');c.width=c.height=64;const x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,64,64);for(let i=0;i<500;i++){x.fillStyle='rgba(0,0,0,.08)';x.beginPath();x.arc(R()*64,R()*64,.8,0,PI*2);x.fill()}const t=new THREE.CanvasTexture(c);t.colorSpace=THREE.SRGBColorSpace;return t})();
@@ -743,13 +824,11 @@ swayFlowers(0);
  const banM=new THREE.MeshStandardMaterial({color:0xf2d43c,roughness:.55});
  for(let i=0;i<3;i++){const cv=new THREE.QuadraticBezierCurve3(V(-.09,0,0),V(0,.05,0),V(.09,.02,0));const tg=new THREE.TubeGeometry(cv,16,.016,8,false);const p=tg.attributes.position;for(let k=0;k<p.count;k++){const ring=Math.floor(k/9)/16;const s=.55+.45*Math.sin(ring*PI);const cc=cv.getPoint(ring);p.setXYZ(k,cc.x+(p.getX(k)-cc.x)*s,cc.y+(p.getY(k)-cc.y)*s,cc.z+(p.getZ(k)-cc.z)*s)}tg.computeVertexNormals();
   A(tg,banM,TX-.22,TY+.024+.09+i*.012,TZ-.12-.03+i*.03,{r:[.3,-.5+i*.18,.15]})}
- // small ceramic vase with a hibiscus
  const vase=new THREE.LatheGeometry([new THREE.Vector2(0,0),new THREE.Vector2(.03,0),new THREE.Vector2(.04,.04),new THREE.Vector2(.03,.09),new THREE.Vector2(.018,.12),new THREE.Vector2(.022,.13),new THREE.Vector2(.016,.13)],28);
  A(vase,new THREE.MeshPhysicalMaterial({color:0x2f7f86,roughness:.2,clearcoat:1}),TX+.36,TY+.024,TZ-.18);
  A(new THREE.CylinderGeometry(.003,.003,.12,6),stemMat,TX+.36,TY+.024+.17,TZ-.18,{r:[0,0,.1]});
  const hb=A(HIB,petalMat,TX+.355,TY+.024+.235,TZ-.17,{r:[.9,0,0]});hb.material=petalMat.clone();hb.material.color.setHex(0xe8355e);
  A(stamenG,stamenMat,TX+.355,TY+.024+.235,TZ-.17,{r:[.9,0,0]});
- // candle in a glass jar: lights up in the evening
  A(new THREE.CylinderGeometry(.04,.04,.1,24,1,true),glassM,TX-.42,TY+.074,TZ+.12,{cast:false});
  A(new THREE.CylinderGeometry(.028,.028,.055,20),M(0xf6efdc,{roughness:.6}),TX-.42,TY+.05,TZ+.12);
  const candleFlame=new THREE.Sprite(new THREE.SpriteMaterial({map:fireTex,color:0xffb04a,transparent:true,depthWrite:false,blending:THREE.AdditiveBlending,opacity:0}));candleFlame.scale.set(.035,.06,1);candleFlame.position.set(TX-.42,TY+.1,TZ+.12);g.add(candleFlame);
@@ -759,7 +838,6 @@ swayFlowers(0);
 const rockMat=M(0x889092,{map:rockTex,bumpMap:rockTex,bumpScale:.05,roughness:.92,flatShading:true});
 for(const[x,z,s]of[[-9.8,-3,.52],[9.5,1,.42],[-6.5,9,.62],[6.8,-8,.48],[10.2,-4,.38]]){const r=add(new THREE.DodecahedronGeometry(s,1),rockMat,x,s*.38,z);r.rotation.set(R(),R(),R())}
 
-// Distant islands on the horizon (lumpy, hazed by fog)
 for(const[x,z,sx,sy,sz]of[[-110,-260,46,11,24],[150,-230,32,8,18],[-270,70,30,6,18]]){
  const g=new THREE.IcosahedronGeometry(1,4);const p=g.attributes.position;
  for(let i=0;i<p.count;i++){const vx=p.getX(i),vy=p.getY(i),vz=p.getZ(i);const n=1+.18*Math.sin(vx*5.1+vz*3.3)+.1*Math.sin(vx*11-vz*7+vy*4);p.setXYZ(i,vx*n,Math.max(vy,-.05)*n,vz*n)}
@@ -837,7 +915,7 @@ function applyOutfitToBuiltIn(ctx, outfitId){
   knitCtx,knitTex,shirtMat,vestMat,vestTrimMat,shortsMat,beltMat,buckleMat,
   bagMat,bagTrimMat,hatMat,hatBandMat,flowerPinkMat,skinMat,spineTopMesh,
   shortsMeshes,skirtGroup,sleeveMeshes,vestMeshes,sailorCollarGroup,ribbonMeshes,hibiscusClip,hatGroup,bagGroup,
-  curveGroup,chestCore,legCurveMeshes,bustMeshes
+  curveGroup,chestCore,legCurveMeshes,bustMeshes,bunnyEarsGroup,catEarsGroup
  }=ctx;
 
  const styles={
@@ -885,6 +963,66 @@ function applyOutfitToBuiltIn(ctx, outfitId){
    cut:'shorts',sleeves:'rolled',vest:true,sailor:false,ribbons:false,hat:true,bag:true,clip:false,
    shirt:0xeef7f5,vestCol:0x3c9992,knitBg:'#45a39c',knitStroke:'#2b7872',vestTrim:0x2f827c,
    shorts:0xe6d5b8,belt:0x6e4e32,buckle:0xd8b46c,bag:0x73824c,bagTrim:0x546134,hat:0xe6d5b8,hatBand:0x3c9992,flower:0xff8f6b
+  },
+  strapless_beach:{
+   cut:'bikini',sleeves:'bare',vest:false,sailor:false,ribbons:false,hat:true,bag:false,clip:true,
+   shirt:0xfff7f0,vestCol:0x6ec6db,knitBg:'#fff7f0',knitStroke:'#ffd4b8',vestTrim:0x6ec6db,
+   shorts:0x6ec6db,belt:0xffffff,buckle:0xffd84d,bag:0x73824c,bagTrim:0x546134,hat:0xeac98b,hatBand:0x6ec6db,flower:0xff7b89
+  },
+  maid_cafe:{
+   cut:'skirt',sleeves:'rolled',vest:true,sailor:false,ribbons:true,hat:false,bag:false,clip:true,
+   shirt:0x262830,vestCol:0xffffff,knitBg:'#ffffff',knitStroke:'#e2e6ed',vestTrim:0xd8dee8,
+   shorts:0x262830,belt:0xffffff,buckle:0xff8598,bag:0x262830,bagTrim:0xffffff,hat:0xffffff,hatBand:0x262830,flower:0xff8598
+  },
+  sporty_tank:{
+   cut:'shorts',sleeves:'bare',vest:true,sailor:false,ribbons:false,hat:false,bag:true,clip:false,
+   shirt:0xf5d0ba,vestCol:0x48c9b0,knitBg:'#48c9b0',knitStroke:'#2fa38c',vestTrim:0xffffff,
+   shorts:0x3b424c,belt:0x48c9b0,buckle:0xffffff,bag:0x3b424c,bagTrim:0x48c9b0,hat:0xeac98b,hatBand:0x48c9b0,flower:0x48c9b0
+  },
+  qipao_island:{
+   cut:'skirt',sleeves:'bare',vest:true,sailor:false,ribbons:false,hat:false,bag:false,clip:true,
+   shirt:0x2d6ea3,vestCol:0x2d6ea3,knitBg:'#2d6ea3',knitStroke:'#9ad0f5',vestTrim:0xe6b85c,
+   shorts:0x2d6ea3,belt:0xe6b85c,buckle:0xfff3b0,bag:0x2d6ea3,bagTrim:0xe6b85c,hat:0xeac98b,hatBand:0x2d6ea3,flower:0xff6f84
+  },
+  overalls_denim:{
+   cut:'shorts',sleeves:'rolled',vest:true,sailor:false,ribbons:false,hat:true,bag:false,clip:false,
+   shirt:0xffd452,vestCol:0x4b749f,knitBg:'#4b749f',knitStroke:'#35567a',vestTrim:0xd8b46c,
+   shorts:0x4b749f,belt:0x7a5230,buckle:0xffd84d,bag:0x73824c,bagTrim:0x546134,hat:0xeac98b,hatBand:0x4b749f,flower:0xffb84d
+  },
+  starlight_gown:{
+   cut:'yukata',sleeves:'bare',vest:false,sailor:false,ribbons:true,hat:false,bag:false,clip:true,
+   shirt:0x1e3d78,vestCol:0x4f86d9,knitBg:'#1e3d78',knitStroke:'#79a8f2',vestTrim:0xffe082,
+   shorts:0x1e3d78,belt:0xffe082,buckle:0xffffff,bag:0x1e3d78,bagTrim:0xffe082,hat:0xeac98b,hatBand:0x1e3d78,flower:0xffe082
+  },
+  academy_blazer:{
+   cut:'skirt',sleeves:'long',vest:true,sailor:false,ribbons:true,hat:false,bag:true,clip:false,
+   shirt:0xf7f5f0,vestCol:0x23334d,knitBg:'#23334d',knitStroke:'#3c5275',vestTrim:0x8c3b4a,
+   shorts:0x4e5d73,belt:0x8c3b4a,buckle:0xd8b46c,bag:0x5c3a28,bagTrim:0x3d2518,hat:0xeac98b,hatBand:0x23334d,flower:0x8c3b4a
+  },
+  bunny_resort:{
+   cut:'bikini',sleeves:'bare',vest:true,sailor:false,ribbons:true,hat:false,bag:false,clip:false,bunny:true,
+   shirt:0xf5d0ba,vestCol:0x202229,knitBg:'#202229',knitStroke:'#3b3f4c',vestTrim:0xffffff,
+   shorts:0x202229,belt:0xffffff,buckle:0xff708d,bag:0x202229,bagTrim:0xffffff,hat:0xeac98b,hatBand:0x202229,flower:0xff708d
+  },
+  neko_hoodie:{
+   cut:'skirt',sleeves:'long',vest:true,sailor:false,ribbons:true,hat:false,bag:false,clip:false,cat:true,
+   shirt:0xffffff,vestCol:0xffd6e0,knitBg:'#ffd6e0',knitStroke:'#f7b2c4',vestTrim:0x62b6cb,
+   shorts:0x62b6cb,belt:0xffffff,buckle:0xffd166,bag:0xffd6e0,bagTrim:0x62b6cb,hat:0xeac98b,hatBand:0x62b6cb,flower:0xff708d
+  },
+  tropical_bikini:{
+   cut:'bikini',sleeves:'bare',vest:false,sailor:false,ribbons:false,hat:true,bag:false,clip:true,
+   shirt:0xff4d6d,vestCol:0xff4d6d,knitBg:'#ff4d6d',knitStroke:'#c9184a',vestTrim:0xffffff,
+   shorts:0xffffff,belt:0xff4d6d,buckle:0xffd166,bag:0x73824c,bagTrim:0x546134,hat:0xeac98b,hatBand:0xff4d6d,flower:0xff4d6d
+  },
+  pearl_halter_bikini:{
+   cut:'bikini',sleeves:'bare',vest:false,sailor:false,ribbons:false,hat:false,bag:false,clip:true,
+   shirt:0xfffdf9,vestCol:0xfffdf9,knitBg:'#fffdf9',knitStroke:'#e6dfd3',vestTrim:0x3fa7c4,
+   shorts:0x3fa7c4,belt:0xfffdf9,buckle:0xffd166,bag:0x73824c,bagTrim:0x546134,hat:0xeac98b,hatBand:0x3fa7c4,flower:0xffd166
+  },
+  cherry_frill_swim:{
+   cut:'bikini',sleeves:'bare',vest:false,sailor:false,ribbons:true,hat:true,bag:false,clip:true,
+   shirt:0xff8fab,vestCol:0xff8fab,knitBg:'#ff8fab',knitStroke:'#fb6f92',vestTrim:0xffe5ec,
+   shorts:0xffe5ec,belt:0xff8fab,buckle:0xffffff,bag:0x73824c,bagTrim:0x546134,hat:0xeac98b,hatBand:0xff8fab,flower:0xff4d6d
   }
  };
  const p=styles[outfitId]||styles.sunhat;
@@ -917,62 +1055,87 @@ function applyOutfitToBuiltIn(ctx, outfitId){
  skirtGroup.visible=isSkirt||isBikini;
  skirtGroup.scale.set(1,p.cut==='yukata'?1.55:(isBikini?.62:1),1);
 
- vestMeshes.forEach(m=>m.visible=p.vest);
- sailorCollarGroup.visible=p.sailor;
- ribbonMeshes.forEach(m=>m.visible=p.ribbons);
+ const noCoat=!!S.coatOff;
+ vestMeshes.forEach(m=>m.visible=p.vest&&!noCoat);
+ sailorCollarGroup.visible=p.sailor&&!noCoat;
+ ribbonMeshes.forEach(m=>m.visible=p.ribbons&&!noCoat);
  hibiscusClip.visible=p.clip;
- hatGroup.visible=p.hat&&!!S.acc;
+ if(bunnyEarsGroup)bunnyEarsGroup.visible=!!p.bunny&&!noCoat;
+ if(catEarsGroup)catEarsGroup.visible=!!p.cat&&!noCoat;
+ hatGroup.visible=p.hat&&!!S.acc&&!noCoat;
  bagGroup.visible=p.bag&&!!S.acc;
 
- sleeveMeshes.upper.forEach(m=>m.visible=p.sleeves!=='bare');
- sleeveMeshes.lower.forEach(m=>m.visible=p.sleeves==='rolled'||p.sleeves==='long');
- sleeveMeshes.longExt.forEach(m=>m.visible=p.sleeves==='long');
- sleeveMeshes.bareUpper.forEach(m=>m.visible=p.sleeves==='bare');
- sleeveMeshes.bareLower.forEach(m=>m.visible=p.sleeves==='bare');
- const sleeveMatTarget=outfitId==='cardigan_bow'?vestMat:shirtMat;
+ const effSleeves=(noCoat&&outfitId==='cardigan_bow')?'bare':p.sleeves;
+ sleeveMeshes.upper.forEach(m=>m.visible=effSleeves!=='bare');
+ sleeveMeshes.lower.forEach(m=>m.visible=effSleeves==='rolled'||effSleeves==='long');
+ sleeveMeshes.longExt.forEach(m=>m.visible=effSleeves==='long');
+ sleeveMeshes.bareUpper.forEach(m=>m.visible=effSleeves==='bare');
+ sleeveMeshes.bareLower.forEach(m=>m.visible=effSleeves==='bare');
+ const sleeveMatTarget=(outfitId==='cardigan_bow'&&!noCoat)?vestMat:shirtMat;
  sleeveMeshes.upper.forEach(m=>m.material=sleeveMatTarget);
  sleeveMeshes.lower.forEach(m=>m.material=sleeveMatTarget);
  sleeveMeshes.longExt.forEach(m=>m.material=sleeveMatTarget);
 
- spineTopMesh.material=(isBikini||outfitId==='camisole_only')?skinMat:shirtMat;
+ spineTopMesh.material=(isBikini||outfitId==='camisole_only'||outfitId==='sporty_tank'||outfitId==='starlight_gown'||outfitId==='bunny_resort'||(noCoat&&p.vest))?skinMat:shirtMat;
 
  const cvOn=!!S.curveFit;
  if(curveGroup)curveGroup.scale.set(cvOn?1.16:1.0,cvOn?1.08:1.0,cvOn?1.2:1.0);
  if(chestCore)chestCore.scale.set(cvOn?1.08:1.0,1.0,cvOn?1.14:1.0);
  if(legCurveMeshes)legCurveMeshes.forEach(m=>m.scale.set(cvOn?1.1:1.0,cvOn?1.04:1.0,cvOn?1.12:1.0));
 
- const bs=clamp(Number(S.bustScale)||1.0,0.75,1.45);
+ const bs=clamp(Number(S.bustScale)||1.0,0.5,2.4);
  if(bustMeshes){
   bustMeshes.forEach(({mesh,baseScale,basePos,side})=>{
-   mesh.scale.set(baseScale[0]*bs,baseScale[1]*bs,baseScale[2]*(1+(bs-1)*1.25));
-   mesh.position.set(basePos[0]+side*(bs-1)*0.012,basePos[1]+(bs-1)*0.008,basePos[2]+(bs-1)*0.022);
+   const d=bs-1.0;
+   mesh.scale.set(baseScale[0]*(1+d*0.95),baseScale[1]*(1+d*0.92),baseScale[2]*(1+d*2.75));
+   mesh.position.set(basePos[0]+side*d*0.036,basePos[1]+d*0.016,basePos[2]+d*0.095);
   });
  }
 }
 
 function applyOutfitToVRM(v, outfitId){
  if(!v||v.isBuiltIn)return;
- const tints={
-  sunhat:new THREE.Color(0xffffff),
-  camisole_only:new THREE.Color(0xfff6d6),
-  cardigan_bow:new THREE.Color(0xfff5eb),
-  sundress:new THREE.Color(0xdcf5ff),
-  swimwear:new THREE.Color(0xffc2b8),
-  sailor:new THREE.Color(0xd6e4ff),
-  yukata:new THREE.Color(0xffd6e2),
-  sunset:new THREE.Color(0xe3d6ff),
-  lagoon:new THREE.Color(0xc4f2ed)
+ const P={
+  sunhat:[0xffffff,0xffffff,0xffffff,true],
+  camisole_only:[0xfff0a8,0xe6d2a6,0xffffff,false],
+  cardigan_bow:[0xf6ecdc,0x6f90c4,0xffffff,false],
+  sundress:[0xeaf8ff,0x8fd3e3,0xffffff,true],
+  swimwear:[0xff8f7e,0xff7a6a,0xfff1e0,true],
+  sailor:[0xdde7ff,0x2f4c80,0x8c8c96,false],
+  yukata:[0xffc4d8,0xd8628c,0xfff0f4,false],
+  sunset:[0xdccbff,0x9a7ed8,0xf3e9ff,false],
+  lagoon:[0xbdeee5,0x3f9e94,0x9a7a58,true],
+  strapless_beach:[0xfff2e6,0x7cd4e8,0xffffff,true],
+  maid_cafe:[0x424654,0x262830,0xffffff,false],
+  sporty_tank:[0x7ae5d0,0x49525e,0xffffff,false],
+  qipao_island:[0x5ca0d3,0x2d6ea3,0xffe8a3,false],
+  overalls_denim:[0xffe07d,0x5882b0,0x9a7a58,true],
+  starlight_gown:[0x4674c4,0x1e3d78,0xffe082,false],
+  academy_blazer:[0x364d73,0x586982,0x7a5230,false],
+  bunny_resort:[0x343742,0x202229,0xff8da3,false],
+  neko_hoodie:[0xffe0e8,0x74c6db,0xffffff,false],
+  tropical_bikini:[0xff6b88,0xffffff,0xfff1e0,true],
+  pearl_halter_bikini:[0xfffdf9,0x52b8d4,0xffffff,false],
+  cherry_frill_swim:[0xff9eb8,0xffe5ec,0xffffff,true]
  };
- const targetTint=tints[outfitId]||tints.sunhat;
+ const p=P[outfitId]||P.sunhat;const tmp=new THREE.Color();
  v.scene.traverse(o=>{
-  if(o.isMesh&&o.material){
-   const mats=Array.isArray(o.material)?o.material:[o.material];
-   for(const m of mats){
-    if(!m||!m.color)continue;
-    if(!m.userData._baseColor)m.userData._baseColor=m.color.clone();
-    m.color.copy(m.userData._baseColor).multiply(targetTint);
-   }
+  if(!o.isMesh||!o.material)return;
+  const mats=Array.isArray(o.material)?o.material:[o.material];
+  let isHat=false;
+  for(const m of mats){
+   if(!m)continue;const n=m.name||'';
+   if(/^Xiaoyou|Hat|Accessory/i.test(n))isHat=true;
+   let tint=null;
+   if(/Tops?_/i.test(n)&&/CLOTH/i.test(n))tint=p[0];
+   else if(/Bottoms?_/i.test(n)&&/CLOTH/i.test(n))tint=p[1];
+   else if(/Shoes?_/i.test(n)&&/CLOTH/i.test(n))tint=p[2];
+   else if(/CLOTH/i.test(n))tint=p[0];
+   if(tint===null)continue;
+   if(m.color){if(!m.userData._baseColor)m.userData._baseColor=m.color.clone();m.color.copy(m.userData._baseColor).multiply(tmp.setHex(tint))}
+   if(m.shadeColorFactor){if(!m.userData._baseShade)m.userData._baseShade=m.shadeColorFactor.clone();m.shadeColorFactor.copy(m.userData._baseShade).multiply(tmp.setHex(tint))}
   }
+  if(isHat)o.visible=p[3]&&S.acc!==false&&!S.coatOff;
  });
 }
 
@@ -1212,6 +1375,27 @@ function createBuiltInXiaoyou(){
  const hibiscusClip=addFlower(head,flowerPinkMat,.088,.148,.058,1.35,.2,.45,-.28);
  hibiscusClip.visible=false;
 
+ const bunnyEarsGroup=new THREE.Group();bunnyEarsGroup.position.set(0,.19,0);head.add(bunnyEarsGroup);
+ const bunnyInnerMat=new THREE.MeshStandardMaterial({color:0xff9eb5,roughness:.6});
+ const bunnyOuterMat=new THREE.MeshStandardMaterial({color:0x22242b,roughness:.55});
+ for(const side of[1,-1]){
+  const ear=new THREE.Group();ear.position.set(side*.045,0,0);ear.rotation.set(.08,0,side*-.18);
+  part(new THREE.CapsuleGeometry(.014,.095,6,10),bunnyOuterMat,ear,0,.055,0,.85,1,.45);
+  part(new THREE.CapsuleGeometry(.008,.075,6,10),bunnyInnerMat,ear,0,.052,.005,.75,1,.35);
+  bunnyEarsGroup.add(ear);
+ }
+ bunnyEarsGroup.visible=false;
+
+ const catEarsGroup=new THREE.Group();catEarsGroup.position.set(0,.175,.005);head.add(catEarsGroup);
+ const catOuterMat=new THREE.MeshStandardMaterial({color:0xffffff,roughness:.75});
+ for(const side of[1,-1]){
+  const ear=new THREE.Group();ear.position.set(side*.062,0,0);ear.rotation.set(.12,side*.15,side*-.35);
+  part(new THREE.ConeGeometry(.026,.055,4),catOuterMat,ear,0,.02,0,1,1,.55);
+  part(new THREE.ConeGeometry(.016,.038,4),bunnyInnerMat,ear,0,.018,.006,1,1,.45);
+  catEarsGroup.add(ear);
+ }
+ catEarsGroup.visible=false;
+
  const hatGroup=new THREE.Group();hatGroup.position.set(0,.192,-.008);hatGroup.rotation.set(.14,0,-.04);
  hairCap.add(hatGroup);
  part(new THREE.CylinderGeometry(.255,.275,.024,28),hatMat,hatGroup,0,0,0,1,1,.96);
@@ -1301,7 +1485,7 @@ function createBuiltInXiaoyou(){
   knitCtx:kx,knitTex,shirtMat,vestMat,vestTrimMat,shortsMat,beltMat,buckleMat,
   bagMat,bagTrimMat,hatMat,hatBandMat,flowerPinkMat,skinMat,spineTopMesh,
   shortsMeshes,skirtGroup,sleeveMeshes,vestMeshes,sailorCollarGroup,ribbonMeshes,hibiscusClip,hatGroup,bagGroup,
-  curveGroup,chestCore,legCurveMeshes,bustMeshes
+  curveGroup,chestCore,legCurveMeshes,bustMeshes,bunnyEarsGroup,catEarsGroup
  };
  applyOutfitToBuiltIn(outfitCtx,S.outfit);
 
@@ -1417,7 +1601,7 @@ function overlay(r,k,t){
 }
 function applyBustMotion(t){
  if(!vrm||!vrm.isBuiltIn||!outfitCtx||!outfitCtx.bustMeshes)return;
- const bs=clamp(Number(S.bustScale)||1.0,0.75,1.45),bm=bustMotion(),ph=Math.sin(t*1.7);
+ const bs=clamp(Number(S.bustScale)||1.0,0.5,2.4),bm=bustMotion(),ph=Math.sin(t*1.7);
  outfitCtx.bustMeshes.forEach(({mesh,baseScale,basePos,side})=>{
   mesh.scale.set(baseScale[0]*bs,baseScale[1]*bs*(1+ph*.015*bm),baseScale[2]*(1+(bs-1)*1.25)*(1+ph*.03*bm));
   mesh.position.set(basePos[0]+side*(bs-1)*0.012,basePos[1]+(bs-1)*0.008+ph*.005*bm,basePos[2]+(bs-1)*0.022+ph*.004*bm);
@@ -1498,16 +1682,31 @@ function syncOutfitUI(){
  $('#outfits').querySelectorAll('.outfit-card').forEach(btn=>{
   btn.classList.toggle('on',btn.dataset.o===S.outfit);
  });
+ if($('#coatSeg'))$('#coatSeg').querySelectorAll('button').forEach(b=>{
+  b.classList.toggle('on',(b.dataset.ct==='off')===!!S.coatOff);
+ });
  if($('#curveSeg'))$('#curveSeg').querySelectorAll('button').forEach(b=>{
   b.classList.toggle('on',(b.dataset.cv==='on')===!!S.curveFit);
  });
- const bs=clamp(Number(S.bustScale)||1.0,0.75,1.45);
+ const bs=clamp(Number(S.bustScale)||1.0,0.5,2.4);
  if($('#bustSlider'))$('#bustSlider').value=bs;
  if($('#bustVal'))$('#bustVal').textContent=Math.round(bs*100)+'%';
  const bm=bustMotion();
  if($('#bustMotionSlider'))$('#bustMotionSlider').value=bm;
  if($('#bustMotionVal'))$('#bustMotionVal').textContent=Math.round(bm*100)+'%';
 }
+if($('#coatSeg'))$('#coatSeg').addEventListener('click',e=>{
+ const b=e.target.closest('button');if(!b)return;
+ S.coatOff=b.dataset.ct==='off';
+ syncOutfitUI();save();
+ if(vrm&&vrm.isBuiltIn&&outfitCtx)applyOutfitToBuiltIn(outfitCtx,S.outfit);
+ else if(vrm&&!vrm.isBuiltIn)applyOutfitToVRM(vrm,S.outfit);
+ if(vrm&&!asleep()){
+  speak(S.coatOff?'把外套脫下來了，這樣比較清爽呢！':'把外套穿回來了，海風有點涼時剛剛好。');
+  doReact('nod','happy',1800);
+ }
+ toast(S.coatOff?'已脫下外套':'已穿上外套');
+});
 if($('#curveSeg'))$('#curveSeg').addEventListener('click',e=>{
  const b=e.target.closest('button');if(!b)return;
  S.curveFit=b.dataset.cv==='on';
@@ -1516,7 +1715,7 @@ if($('#curveSeg'))$('#curveSeg').addEventListener('click',e=>{
  toast(S.curveFit?'已開啟身材曲線強調':'已切換為自然版型');
 });
 if($('#bustSlider'))$('#bustSlider').addEventListener('input',e=>{
- const val=clamp(parseFloat(e.target.value)||1.0,0.75,1.45);
+ const val=clamp(parseFloat(e.target.value)||1.0,0.5,2.4);
  S.bustScale=val;
  if($('#bustVal'))$('#bustVal').textContent=Math.round(val*100)+'%';
  save();
@@ -1563,7 +1762,7 @@ function closeSheetsExcept(keepId){
 }
 document.querySelectorAll('#bar button').forEach(b=>b.addEventListener('click',()=>{
  const a=b.dataset.a;
- if(a==='dress'){closeSheetsExcept('dress');$('#dress').classList.toggle('open');return}
+ if(a==='dress'){closeSheetsExcept('dress');const op=$('#dress').classList.toggle('open');if(op&&vrm){const p=V();vrm.humanoid.getRawBoneNode('chest').getWorldPosition(p);controls.target.lerp(p,0.85);const dir=camera.position.clone().sub(controls.target).setLength(2.2);camera.position.copy(controls.target).add(dir)}return}
  if(a==='chat'){closeSheetsExcept('chat');$('#chat').classList.toggle('open');if($('#chat').classList.contains('open'))setTimeout(()=>$('#ci').focus(),50);return}
  if(a==='set'){closeSheetsExcept('set');$('#set').classList.toggle('open');return}
  if(a==='follow'){follow=!follow;b.classList.toggle('on',follow);return}
@@ -1573,7 +1772,7 @@ document.querySelectorAll('[data-close]').forEach(b=>b.addEventListener('click',
 const spd=$('#spd');function spdUI(){spd.querySelectorAll('button').forEach(b=>b.classList.toggle('on',+b.dataset.s===S.speed))}spdUI();
 spd.addEventListener('click',e=>{const b=e.target.closest('button');if(b){S.speed=+b.dataset.s;spdUI();save()}});
 const gfxEl=$('#gfx');gfxEl.querySelectorAll('button').forEach(b=>b.classList.toggle('on',b.dataset.g===GFX));gfxEl.addEventListener('click',e=>{const b=e.target.closest('button');if(!b||b.dataset.g===GFX)return;S.gfx=b.dataset.g;save();location.reload()});
-const accEl=$('#acc');function syncAccUI(){accEl.querySelectorAll('button').forEach(b=>b.classList.toggle('on',(b.dataset.acc==='on')===!!S.acc));if(outfitCtx)applyOutfitToBuiltIn(outfitCtx,S.outfit)}syncAccUI();
+const accEl=$('#acc');function syncAccUI(){accEl.querySelectorAll('button').forEach(b=>b.classList.toggle('on',(b.dataset.acc==='on')===!!S.acc));if(outfitCtx)applyOutfitToBuiltIn(outfitCtx,S.outfit);if(vrm&&!vrm.isBuiltIn)applyOutfitToVRM(vrm,S.outfit)}syncAccUI();
 accEl.addEventListener('click',e=>{const b=e.target.closest('button');if(b){S.acc=b.dataset.acc==='on';syncAccUI();save()}});
 
 const mdlEl=$('#mdl');function syncMdlUI(){mdlEl.querySelectorAll('button').forEach(b=>b.classList.toggle('on',b.dataset.m===S.modelMode))}syncMdlUI();
@@ -1670,7 +1869,7 @@ function env(t){
  skyUni.sunPosition.value.copy(SD);
  const dayK=clamp((el+.12)/.32,0,1),night=el<-.03;
  skyGain.value=SKY_GAIN*(.03+.97*dayK);
- if(!night){sun.position.copy(SD).multiplyScalar(30);sun.intensity=.15+2.65*clamp(el*3,0,1);sun.color.copy(c1.setHex(0xff8a48)).lerp(c2.setHex(0xfff3e0),clamp(el*2.2,0,1))}
+ if(!night){sun.position.copy(SD).multiplyScalar(30);sun.intensity=.15+2.65*clamp(el*3,0,1);sun.color.copy(c1.setHex(a[5])).lerp(c2.setHex(b[5]),k)}
  else{sun.position.copy(MD).multiplyScalar(30);sun.intensity=.35;sun.color.setHex(0x9fb4ff)}
  hemi.intensity=(a[4]+(b[4]-a[4])*k)*.6;
  rimL.intensity=night?.1:.32;
@@ -1770,7 +1969,6 @@ const pg=$('#pg i'),pgt=$('#pgt');
   pg.style.width='100%';$('#load').style.opacity=0;setTimeout(()=>$('#load').remove(),700);
   start(choose(),{quiet:true});think(`（${S.name}注意到你了）`);ui();
  };
- // Only stay on the simple built-in figure if the player picked it on purpose; a past load failure is not remembered.
  if(S.modelPick!=='builtin'){
   const order=S.modelMode==='vrm2'?['girl.vrm','girl-xiaoyou.vrm']:['girl-xiaoyou.vrm','girl.vrm'];
   for(const f of order){
