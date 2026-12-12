@@ -175,10 +175,10 @@ const bustMotion=()=>{const v=Number(S.bustMotion);return clamp(Number.isFinite(
 const OUTFITS=[
  {
   id:'sunhat',
-  name:'草帽麻花背心',
-  desc:'白襯衫＋米黃麻花背心＋卡其短褲＋草帽',
-  swatches:['#f7e794','#dcc9ab','#eac98b'],
-  say:'這套草帽背心最像海島散步的裝扮了！'
+  name:'溫柔鄰家背心',
+  desc:'白襯衫＋米黃麻花背心＋卡其短褲＋粉色扶桑花',
+  swatches:['#ead9a8','#c9ae83','#f28ba8'],
+  say:'這套溫柔鄰家風最像在小島上慢慢散步了！'
  },
  {
   id:'camisole_only',
@@ -906,6 +906,62 @@ const loader=new GLTFLoader();loader.register(p=>new VRMLoaderPlugin(p));
 
 function attachAccessories(v){
  accMeshes=[];
+ // Round-2 refine: procedural long straight black hair + pink hibiscus for the VRM model,
+ // matching the selected design (long hair to waist, flower by the ear, no hat by default).
+ // Attached to the raw head bone; VRM0 bone-local axes: -z front, +z back, +y up (verified by render).
+ if(v&&!v.isBuiltIn&&v.humanoid&&!v.scene.userData.longHairGroup){
+  const head=v.humanoid.getRawBoneNode('head');
+  if(head){
+   const grad=(()=>{const c=document.createElement('canvas');c.width=4;c.height=1;const x=c.getContext('2d');x.fillStyle='#8f8a96';x.fillRect(0,0,2,1);x.fillStyle='#ffffff';x.fillRect(2,0,2,1);const t=new THREE.CanvasTexture(c);t.minFilter=t.magFilter=THREE.NearestFilter;return t})();
+   const hairMat=new THREE.MeshToonMaterial({color:0x26272f,gradientMap:grad});
+   const hairHiMat=new THREE.MeshBasicMaterial({color:0x4a5064,transparent:true,opacity:.5});
+   const g=new THREE.Group();g.name='LongHairGroup';
+   const part=(geo,mat,x,y,z,sx=1,sy=1,sz=1,rx=0,ry=0,rz=0)=>{
+    const m=new THREE.Mesh(geo,mat);
+    m.position.set(x,y,z);m.scale.set(sx,sy,sz);m.rotation.set(rx,ry,rz);
+    m.castShadow=true;m.frustumCulled=false;g.add(m);return m;
+   };
+   // back sheet: layered flattened ellipsoids + strand cones, hem near waist (head-local y~-0.62)
+   part(new THREE.SphereGeometry(1,24,18),hairMat,0,-.25,.125,.096,.27,.046,-.05,0,0);
+   part(new THREE.SphereGeometry(1,20,16),hairMat,0,-.15,.115,.104,.19,.050,-.04,0,0);
+   for(let i=-2;i<=2;i++){
+    const len=.50-Math.abs(i)*.035;
+    part(new THREE.CylinderGeometry(.021,.013,len,8),hairMat,i*.040,.02-len/2,.128+Math.abs(i)*.004,1.25,1,.55,-.03,0,i*.02);
+    part(new THREE.ConeGeometry(.014,.12,8),hairMat,i*.040,.02-len-.045,.13+Math.abs(i)*.004,1.25,1,.55,PI,0,i*.02);
+    if(i!==0)part(new THREE.CylinderGeometry(.004,.002,len*.82,5),hairHiMat,i*.040+.012,-len*.41,.166,1,1,.4,-.03,0,i*.02);
+   }
+   // side sheets joining the bob to the back sheet
+   for(const side of[1,-1]){
+    part(new THREE.SphereGeometry(1,18,14),hairMat,side*.104,-.20,.035,.038,.26,.075,-.02,side*-.12,side*.04);
+    // front locks over the chest, tips near waist
+    part(new THREE.SphereGeometry(1,18,14),hairMat,side*.096,-.24,-.082,.038,.26,.030,-.04,side*.08,side*.03);
+    part(new THREE.ConeGeometry(.026,.14,10),hairMat,side*.098,-.535,-.086,1.15,1,.8,PI,0,side*.03);
+    part(new THREE.CylinderGeometry(.0035,.002,.38,5),hairHiMat,side*.088,-.24,-.112,1,1,.4,-.04,0,side*.03);
+   }
+   head.add(g);
+   v.scene.userData.longHairGroup=g;
+   // pink hibiscus by the ear on the viewer's left (bone-local +x after VRM0 flip), petals facing front-outward
+   const fg=new THREE.Group();fg.name='HibiscusGroup';
+   fg.position.set(.115,.115,-.052);fg.rotation.set(.12,.55,-.35);
+   const petalMat=new THREE.MeshStandardMaterial({color:0xf28ba8,roughness:.55,side:THREE.DoubleSide});
+   const petalMat2=new THREE.MeshStandardMaterial({color:0xf7a8bc,roughness:.55,side:THREE.DoubleSide});
+   for(let i=0;i<5;i++){
+    const a=i/5*PI*2+.5;
+    const petal=new THREE.Mesh(new THREE.SphereGeometry(1,12,9),i%2?petalMat2:petalMat);
+    petal.position.set(Math.cos(a)*.024,Math.sin(a)*.024,0);
+    petal.scale.set(.021,.030,.007);petal.rotation.z=a-PI/2;
+    petal.castShadow=true;petal.frustumCulled=false;fg.add(petal);
+   }
+   const center=new THREE.Mesh(new THREE.SphereGeometry(.009,10,8),new THREE.MeshStandardMaterial({color:0xd94f6a,roughness:.5}));
+   center.position.z=-.006;center.frustumCulled=false;fg.add(center);
+   const stamen=new THREE.Mesh(new THREE.CapsuleGeometry(.0028,.03,4,6),new THREE.MeshStandardMaterial({color:0xffd166,roughness:.5}));
+   stamen.position.set(-.006,-.004,-.02);stamen.rotation.set(-1.15,0,.35);stamen.frustumCulled=false;fg.add(stamen);
+   const leaf=new THREE.Mesh(new THREE.SphereGeometry(1,10,8),new THREE.MeshStandardMaterial({color:0x4c8c52,roughness:.7}));
+   leaf.position.set(.03,-.026,.008);leaf.scale.set(.026,.013,.005);leaf.rotation.z=-.7;leaf.frustumCulled=false;fg.add(leaf);
+   head.add(fg);
+   v.scene.userData.hibiscusGroup=fg;
+  }
+ }
  syncAccUI();
 }
 
@@ -920,9 +976,9 @@ function applyOutfitToBuiltIn(ctx, outfitId){
 
  const styles={
   sunhat:{
-   cut:'shorts',sleeves:'rolled',vest:true,sailor:false,ribbons:false,hat:true,bag:true,clip:false,
-   shirt:0xfaf9f5,vestCol:0xf7e794,knitBg:'#f6e89c',knitStroke:'#dec86d',vestTrim:0xe2cd6d,
-   shorts:0xdcc9ab,belt:0x7a5230,buckle:0xd8b46c,bag:0x73824c,bagTrim:0x546134,hat:0xeac98b,hatBand:0x4b5836,flower:0xf2798a
+   cut:'shorts',sleeves:'rolled',vest:true,sailor:false,ribbons:false,hat:false,bag:false,clip:true,
+   shirt:0xffffff,vestCol:0xead9a8,knitBg:'#ead9a8',knitStroke:'#c9ae83',vestTrim:0xd8c08e,
+   shorts:0xc9ae83,belt:0x8a6a45,buckle:0xd8b46c,bag:0x73824c,bagTrim:0x546134,hat:0xeac98b,hatBand:0x4b5836,flower:0xf28ba8
   },
   camisole_only:{
    cut:'shorts',sleeves:'bare',vest:true,sailor:false,ribbons:false,hat:false,bag:false,clip:false,
@@ -1062,8 +1118,8 @@ function applyOutfitToBuiltIn(ctx, outfitId){
  hibiscusClip.visible=p.clip;
  if(bunnyEarsGroup)bunnyEarsGroup.visible=!!p.bunny&&!noCoat;
  if(catEarsGroup)catEarsGroup.visible=!!p.cat&&!noCoat;
- hatGroup.visible=p.hat&&!!S.acc&&!noCoat;
- bagGroup.visible=p.bag&&!!S.acc;
+ hatGroup.visible=p.hat===true&&!!S.acc&&!noCoat;
+ bagGroup.visible=p.bag===true&&!!S.acc;
 
  const effSleeves=(noCoat&&outfitId==='cardigan_bow')?'bare':p.sleeves;
  sleeveMeshes.upper.forEach(m=>m.visible=effSleeves!=='bare');
@@ -1096,7 +1152,7 @@ function applyOutfitToBuiltIn(ctx, outfitId){
 function applyOutfitToVRM(v, outfitId){
  if(!v||v.isBuiltIn)return;
  const P={
-  sunhat:[0xffffff,0xffffff,0xffffff,true],
+  sunhat:[0xffffff,0xffffff,0xffffff,false],
   camisole_only:[0xfff0a8,0xe6d2a6,0xffffff,false],
   cardigan_bow:[0xf6ecdc,0x6f90c4,0xffffff,false],
   sundress:[0xeaf8ff,0x8fd3e3,0xffffff,true],
@@ -1137,6 +1193,9 @@ function applyOutfitToVRM(v, outfitId){
   }
   if(isHat)o.visible=p[3]&&S.acc!==false&&!S.coatOff;
  });
+ // long hair stays in every outfit (it is her hair); hibiscus shows only without the straw hat
+ if(v.scene.userData.longHairGroup)v.scene.userData.longHairGroup.visible=true;
+ if(v.scene.userData.hibiscusGroup)v.scene.userData.hibiscusGroup.visible=!p[3]&&S.acc!==false;
 }
 
 function setOutfit(outfitId){
@@ -1162,8 +1221,8 @@ function createBuiltInXiaoyou(){
  const mkNode=(name,parent,x,y,z)=>{const g=new THREE.Group();g.name=name;g.position.set(x,y,z);parent.add(g);nodes[name]=g;return g};
 
  const kc=document.createElement('canvas');kc.width=kc.height=128;const kx=kc.getContext('2d');
- kx.fillStyle='#f6e89c';kx.fillRect(0,0,128,128);
- kx.strokeStyle='#dec86d';kx.lineWidth=3.5;
+ kx.fillStyle='#ead9a8';kx.fillRect(0,0,128,128);
+ kx.strokeStyle='#c9ae83';kx.lineWidth=3.5;
  for(let x=10;x<128;x+=24){
   for(let y=-16;y<144;y+=24){
    kx.beginPath();kx.moveTo(x-5,y);kx.bezierCurveTo(x+6,y+8,x-6,y+16,x+5,y+24);kx.stroke();
@@ -1182,22 +1241,23 @@ function createBuiltInXiaoyou(){
  const strawTex=new THREE.CanvasTexture(sc);strawTex.wrapS=strawTex.wrapT=THREE.RepeatWrapping;strawTex.repeat.set(4,4);
 
  const gradMap=(()=>{const c=document.createElement('canvas');c.width=4;c.height=1;const ctx=c.getContext('2d');ctx.fillStyle='#d1b9ae';ctx.fillRect(0,0,2,1);ctx.fillStyle='#ffffff';ctx.fillRect(2,0,2,1);const t=new THREE.CanvasTexture(c);t.minFilter=t.magFilter=THREE.NearestFilter;return t})();
- const skinMat=new THREE.MeshToonMaterial({color:0xf5d0ba,gradientMap:gradMap});
+ const skinMat=new THREE.MeshToonMaterial({color:0xf3cdb4,gradientMap:gradMap});
  const freckleMat=new THREE.MeshBasicMaterial({color:0xc98a6b,transparent:true,opacity:.48,depthWrite:false});
  const blushMat=new THREE.MeshBasicMaterial({color:0xff8f99,transparent:true,opacity:.42,depthWrite:false});
- const hairMat=new THREE.MeshToonMaterial({color:0x7d583a,gradientMap:gradMap});
- const hairHiMat=new THREE.MeshBasicMaterial({color:0xa37854,transparent:true,opacity:.42});
+ const hairMat=new THREE.MeshToonMaterial({color:0x17181c,gradientMap:gradMap});
+ const hairHiMat=new THREE.MeshBasicMaterial({color:0x454b59,transparent:true,opacity:.35});
  const shirtMat=new THREE.MeshStandardMaterial({color:0xfaf9f5,roughness:.84});
- const vestMat=new THREE.MeshStandardMaterial({color:0xf7e794,map:knitTex,roughness:.88});
- const vestTrimMat=new THREE.MeshStandardMaterial({color:0xe2cd6d,roughness:.86});
- const shortsMat=new THREE.MeshStandardMaterial({color:0xdcc9ab,roughness:.85});
+ const vestMat=new THREE.MeshStandardMaterial({color:0xead9a8,map:knitTex,roughness:.88});
+ const vestTrimMat=new THREE.MeshStandardMaterial({color:0xd8c08e,roughness:.86});
+ const shortsMat=new THREE.MeshStandardMaterial({color:0xc9ae83,roughness:.85});
+ const sandalMat=new THREE.MeshStandardMaterial({color:0x7a5638,roughness:.75});
  const beltMat=new THREE.MeshStandardMaterial({color:0x7a5230,roughness:.65});
  const buckleMat=new THREE.MeshStandardMaterial({color:0xd8b46c,roughness:.35,metalness:.5});
  const bagMat=new THREE.MeshStandardMaterial({color:0x73824c,roughness:.82});
  const bagTrimMat=new THREE.MeshStandardMaterial({color:0x546134,roughness:.85});
  const hatMat=new THREE.MeshStandardMaterial({color:0xeac98b,map:strawTex,roughness:.9,side:THREE.DoubleSide});
  const hatBandMat=new THREE.MeshStandardMaterial({color:0x4b5836,roughness:.8});
- const flowerPinkMat=new THREE.MeshStandardMaterial({color:0xf2798a,roughness:.5});
+ const flowerPinkMat=new THREE.MeshStandardMaterial({color:0xf28ba8,roughness:.5});
  const flowerWhiteMat=new THREE.MeshStandardMaterial({color:0xfffdf7,roughness:.5});
  const flowerLavMat=new THREE.MeshStandardMaterial({color:0x8c78c8,roughness:.6});
  const flowerGoldMat=new THREE.MeshStandardMaterial({color:0xffcf48,roughness:.45});
@@ -1316,14 +1376,14 @@ function createBuiltInXiaoyou(){
 
  const eyeLeft=new THREE.Group(),eyeRight=new THREE.Group();
  head.add(eyeLeft,eyeRight);
- const irisMat=new THREE.MeshBasicMaterial({color:0x4c3322});
+ const irisMat=new THREE.MeshBasicMaterial({color:0x33200f});
  const pupilMat=new THREE.MeshBasicMaterial({color:0x21130a});
  const amberMat=new THREE.MeshBasicMaterial({color:0xb87a3d});
  const scleraMat=new THREE.MeshBasicMaterial({color:0xffffff});
  const lashMat=new THREE.MeshBasicMaterial({color:0x382419});
 
  const buildEye=(grp,side)=>{
-  grp.position.set(side*.039,.104,.097);
+  grp.position.set(side*.039,.104,.097);grp.scale.setScalar(.88);
   grp.rotation.y=side*.24;
   part(new THREE.CircleGeometry(.021,16),scleraMat,grp,0,0,0,1.05,.95,1);
   part(new THREE.CircleGeometry(.0145,16),irisMat,grp,side*-.001,-.001,.001,.92,1.08,1);
@@ -1356,23 +1416,25 @@ function createBuiltInXiaoyou(){
   part(new THREE.ConeGeometry(.021,.075,8),hairMat,strand,0,-.135,.012,1.2,1,.65,-.22,0,0);
   hairCap.add(strand);
  }
+ // long straight black hair (selected design): back sheet + front side locks
+ part(new THREE.BoxGeometry(.185,.5,.04),hairMat,hairCap,0,-.15,-.098,1,1,1,.06,0,0);
+ part(new THREE.ConeGeometry(.095,.16,14),hairMat,hairCap,0,-.45,-.1,1.05,1,.32,PI,0,0);
  for(const side of[1,-1]){
-  const braid=new THREE.Group();braid.position.set(side*.098,.055,-.018);braid.rotation.set(.12,0,side*.14);
-  for(let b=0;b<5;b++){
-   part(new THREE.SphereGeometry(.016,8,8),hairMat,braid,0,-b*.024,0,1.2,.85,1.1);
-  }
-  part(new THREE.ConeGeometry(.018,.07,8),hairMat,braid,0,-.145,.008,1.1,1,.7,-.25,0,0);
-  hairCap.add(braid);
+  const lock=new THREE.Group();lock.position.set(side*.104,.06,.03);lock.rotation.set(.03,0,side*.05);
+  part(new THREE.CylinderGeometry(.026,.02,.46,10),hairMat,lock,0,-.22,0,1.15,1,.62);
+  part(new THREE.ConeGeometry(.02,.11,8),hairMat,lock,0,-.5,0,1.15,1,.62,PI,0,0);
+  hairCap.add(lock);
  }
  for(let i=-4;i<=4;i++){
+  if(i===0)continue;
   const bx=i*.021;
   const bz=Math.sqrt(Math.max(0,.011-bx*bx))+.098;
-  const len=.056+(Math.abs(i)%2)*.012-(Math.abs(i)===4?.01:0);
+  const len=.04+Math.abs(i)*.008+(Math.abs(i)%2)*.006;
   part(new THREE.ConeGeometry(.015,len,6),hairMat,hairCap,bx,.15-len*.35,bz,1.15,1,.45,.2,bx*2.1,bx*-.75);
  }
  part(new THREE.TorusGeometry(.102,.005,6,20,PI*.85),hairHiMat,hairCap,0,.154,.014,1.02,.5,1,PI*.38,PI*.05,0);
 
- const hibiscusClip=addFlower(head,flowerPinkMat,.088,.148,.058,1.35,.2,.45,-.28);
+ const hibiscusClip=addFlower(head,flowerPinkMat,.098,.152,.062,1.75,.2,.5,-.3);
  hibiscusClip.visible=false;
 
  const bunnyEarsGroup=new THREE.Group();bunnyEarsGroup.position.set(0,.19,0);head.add(bunnyEarsGroup);
@@ -1474,6 +1536,9 @@ function createBuiltInXiaoyou(){
 
   part(new THREE.SphereGeometry(.032,12,10),skinMat,foot,0,-.022,-.012,.95,.85,1.1);
   part(new THREE.BoxGeometry(.056,.024,.095),skinMat,foot,0,-.034,.032);
+  part(new THREE.BoxGeometry(.062,.01,.105),sandalMat,foot,0,-.05,.034);
+  part(new THREE.TorusGeometry(.03,.005,6,14,PI),sandalMat,foot,0,-.032,.045,1,.7,1,0,0,0);
+  part(new THREE.TorusGeometry(.028,.005,6,14,PI),sandalMat,foot,0,-.03,.005,1,.7,1,0,0,0);
   for(let t=-2;t<=2;t++){
    const tr=.0065-(Math.abs(t)*.0008);
    part(new THREE.SphereGeometry(tr,8,6),skinMat,foot,t*.011,-.038,.082,1,.8,1.35);
