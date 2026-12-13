@@ -1491,10 +1491,13 @@ function applyBust(scale){
       let x=ox,y=oy,z=oz;
       for(const[side,w]of[['L',part.wL[i]],['R',part.wR[i]]]){
         if(w<=.001)continue;
-        const c=bustCenters[side],m=Math.pow(w,1.15)*d;
-        x+=(ox-c.x)*m*1.0+Math.sign(c.x||1)*m*.016;  // widen a little
-        y+=(oy-c.y)*m*.8-m*.02;                    // fuller, sits slightly lower
-        z+=(oz-c.z)*m*1.0-m*.095;                    // forward projection (model front = -z)
+        const c=bustCenters[side],m=Math.pow(w,1.3)*d;
+        const dy=oy-c.y;                            // teardrop profile, not a sphere
+        const upper=clamp(dy/.09,0,1),lower=clamp(-dy/.09,0,1);
+        x+=(ox-c.x)*m*.45+Math.sign(c.x||1)*m*.045; // narrower, centres apart -> cleavage
+        z+=Math.exp(-Math.pow(ox/.028,2))*m*.05;     // centre valley between the two
+        y+=dy*m*(upper>0?.18:.95)-m*.038;           // top slope stays gradual, fullness low
+        z+=(oz-c.z)*m*.7-m*(.105-.055*upper-.02*lower); // apex mid-low, forward (front = -z)
       }
       arr[i*3]=x;arr[i*3+1]=y;arr[i*3+2]=z;
     }
