@@ -326,7 +326,7 @@ const OUTFITS=[
 const canvas=$('#c');
 const GFX=S.gfx||((matchMedia('(pointer:coarse)').matches||innerWidth<700)?'low':'high');const HI=GFX==='high';
 const renderer=new THREE.WebGLRenderer({canvas,antialias:!HI,preserveDrawingBuffer:TEST,powerPreference:'high-performance'});
-renderer.setPixelRatio(Math.min(devicePixelRatio,HI?1.5:1.3));
+renderer.setPixelRatio(Math.min(devicePixelRatio,HI?1.75:1.5)); // round-4: low was 1.3, face detail got eaten on phones
 renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;
 renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.0;
 const scene=new THREE.Scene();scene.fog=new THREE.FogExp2(0xc8eaf6,.0045);
@@ -970,7 +970,7 @@ function applyOutfitToBuiltIn(ctx, outfitId){
  const {
   knitCtx,knitTex,shirtMat,vestMat,vestTrimMat,shortsMat,beltMat,buckleMat,
   bagMat,bagTrimMat,hatMat,hatBandMat,flowerPinkMat,skinMat,spineTopMesh,
-  shortsMeshes,skirtGroup,sleeveMeshes,vestMeshes,sailorCollarGroup,ribbonMeshes,hibiscusClip,hatGroup,bagGroup,
+  shortsMeshes,skirtGroup,sleeveMeshes,vestMeshes,sailorCollarGroup,ribbonMeshes,hibiscusClip,hatGroup,bagGroup,bagStrap,
   curveGroup,chestCore,legCurveMeshes,bustMeshes,bunnyEarsGroup,catEarsGroup
  }=ctx;
 
@@ -1120,6 +1120,7 @@ function applyOutfitToBuiltIn(ctx, outfitId){
  if(catEarsGroup)catEarsGroup.visible=!!p.cat&&!noCoat;
  hatGroup.visible=p.hat===true&&!!S.acc&&!noCoat;
  bagGroup.visible=p.bag===true&&!!S.acc;
+ if(bagStrap)bagStrap.visible=bagGroup.visible;
 
  const effSleeves=(noCoat&&outfitId==='cardigan_bow')?'bare':p.sleeves;
  sleeveMeshes.upper.forEach(m=>m.visible=effSleeves!=='bare');
@@ -1242,6 +1243,7 @@ function createBuiltInXiaoyou(){
 
  const gradMap=(()=>{const c=document.createElement('canvas');c.width=4;c.height=1;const ctx=c.getContext('2d');ctx.fillStyle='#d1b9ae';ctx.fillRect(0,0,2,1);ctx.fillStyle='#ffffff';ctx.fillRect(2,0,2,1);const t=new THREE.CanvasTexture(c);t.minFilter=t.magFilter=THREE.NearestFilter;return t})();
  const skinMat=new THREE.MeshToonMaterial({color:0xf3cdb4,gradientMap:gradMap});
+ const skinSmooth=new THREE.MeshStandardMaterial({color:0xf3cdb4,roughness:.62});
  const freckleMat=new THREE.MeshBasicMaterial({color:0xc98a6b,transparent:true,opacity:.48,depthWrite:false});
  const blushMat=new THREE.MeshBasicMaterial({color:0xff8f99,transparent:true,opacity:.42,depthWrite:false});
  const hairMat=new THREE.MeshToonMaterial({color:0x17181c,gradientMap:gradMap});
@@ -1286,6 +1288,13 @@ function createBuiltInXiaoyou(){
   parent.add(fg);return fg;
  };
 
+ // tapered limb segment along local Y (t=0 top/shoulder end, t=1 far end);
+ // rotate z=PI/2 to lay it along the arm X axis. Rounded profile ends avoid robot joints.
+ const limbGeo=(len,profile,seg=16)=>{
+  const pts=profile.slice().reverse().map(([t,r])=>new THREE.Vector2(Math.max(r,.001),len/2-t*len)); // ascending Y: outward normals
+  return new THREE.LatheGeometry(pts,seg);
+ };
+
  const hips=mkNode('hips',root,0,.86,0);
  const spine=mkNode('spine',hips,0,.09,0);
  const chest=mkNode('chest',spine,0,.13,0);
@@ -1295,7 +1304,7 @@ function createBuiltInXiaoyou(){
 
  const curveGroup=new THREE.Group();
  hips.add(curveGroup);
- part(new THREE.SphereGeometry(.12,22,18),skinMat,curveGroup,0,.005,0,1.05,.9,.98);
+ part(new THREE.SphereGeometry(.12,22,18),skinMat,curveGroup,0,-.012,-.008,1.05,.8,.8);
  part(new THREE.SphereGeometry(.07,16,14),skinMat,curveGroup,.048,-.018,-.046,1.06,.98,1.04);
  part(new THREE.SphereGeometry(.07,16,14),skinMat,curveGroup,-.048,-.018,-.046,1.06,.98,1.04);
 
@@ -1320,7 +1329,7 @@ function createBuiltInXiaoyou(){
  }
  skirtGroup.visible=false;
 
- const spineTopMesh=part(new THREE.CylinderGeometry(.086,.098,.16,20),shirtMat,spine,0,.06,0,1,1,.74);
+ const spineTopMesh=part(new THREE.CylinderGeometry(.086,.104,.23,20),shirtMat,spine,0,.035,0,1,1,.76);
  const chestCore=part(new THREE.CylinderGeometry(.116,.09,.175,20),shirtMat,chest,0,.065,0,1.05,1,.86);
 
  const bustL=part(new THREE.SphereGeometry(.066,18,16),shirtMat,chest,.05,.076,.054,1.04,.98,1.08,.2,.2,0);
@@ -1484,7 +1493,7 @@ function createBuiltInXiaoyou(){
  part(new THREE.BoxGeometry(.038,.052,.018),flowerGoldMat,bagGroup,.022,.055,-.005,1,1,1,0,-.12,-.1);
  addFlower(bagGroup,flowerPinkMat,-.045,.052,-.01,.7,0,0,.4);
  part(new THREE.CapsuleGeometry(.004,.04,4,6),flowerLavMat,bagGroup,-.052,.065,-.012,.8,1,.8,0,0,.35);
- part(new THREE.TorusGeometry(.21,.008,8,24),bagTrimMat,chest,0,.02,0,1.05,1.15,.85,PI*.36,.25,.42);
+ const bagStrap=part(new THREE.TorusGeometry(.21,.008,8,24),bagTrimMat,chest,0,.02,0,1.05,1.15,.85,PI*.36,.25,.42);
  accMeshes.push(bagGroup);
 
  const buildArm=(side)=>{
@@ -1492,15 +1501,21 @@ function createBuiltInXiaoyou(){
   const uArm=mkNode(namePfx+'UpperArm',upperChest,side*.135,.075,0);
   const lArm=mkNode(namePfx+'LowerArm',uArm,side*.21,0,0);
   const hand=mkNode(namePfx+'Hand',lArm,side*.19,0,0);
+  const armRot=side>0?-PI/2:PI/2; // lathe Y axis -> outward X (profile t=0 at shoulder/elbow)
 
-  sleeveMeshes.upper.push(part(new THREE.SphereGeometry(.043,12,10),shirtMat,uArm,side*.01,0,0,1.1,1,1));
-  sleeveMeshes.upper.push(part(new THREE.CylinderGeometry(.037,.042,.21,14),shirtMat,uArm,side*.105,0,0,1,1,1,0,0,PI/2));
-  const bUp=part(new THREE.CylinderGeometry(.03,.035,.21,12),skinMat,uArm,side*.105,0,0,1,1,1,0,0,PI/2);
+  // shoulder cap + tapered upper arm (sleeve and bare variants share the silhouette)
+  sleeveMeshes.upper.push(part(new THREE.SphereGeometry(.041,14,12),shirtMat,uArm,side*.006,-.004,0,1.1,1.0,1.0));
+  sleeveMeshes.upper.push(part(limbGeo(.215,[[0,.030],[.08,.044],[.35,.041],[.7,.035],[.94,.030],[1,.020]]),shirtMat,uArm,side*.105,0,0,1,1,1,0,0,armRot));
+  const bShoulder=part(new THREE.SphereGeometry(.038,14,12),skinSmooth,uArm,side*.006,-.004,0,1.05,.95,.95);
+  bShoulder.visible=false;sleeveMeshes.bareUpper.push(bShoulder);
+  const bUp=part(limbGeo(.215,[[0,.026],[.08,.039],[.35,.036],[.7,.030],[.94,.026],[1,.017]]),skinSmooth,uArm,side*.105,0,0,1,1,1,0,0,armRot);
+  bUp.visible=false;
   bUp.visible=false;sleeveMeshes.bareUpper.push(bUp);
 
-  sleeveMeshes.lower.push(part(new THREE.CylinderGeometry(.035,.038,.12,14),shirtMat,lArm,side*.06,0,0,1,1,1,0,0,PI/2));
-  sleeveMeshes.lower.push(part(new THREE.TorusGeometry(.036,.008,8,14),shirtMat,lArm,side*.115,0,0,1,1,1,0,PI/2,0));
-  const lExt=part(new THREE.CylinderGeometry(.034,.037,.075,14),shirtMat,lArm,side*.148,0,0,1,1,1,0,0,PI/2);
+  // rolled / long sleeve over the forearm, cuff ring at the wrist end
+  sleeveMeshes.lower.push(part(limbGeo(.125,[[0,.024],[.1,.038],[.6,.036],[.95,.033],[1,.026]]),shirtMat,lArm,side*.06,0,0,1,1,1,0,0,armRot));
+  sleeveMeshes.lower.push(part(new THREE.TorusGeometry(.033,.0075,8,16),shirtMat,lArm,side*.118,0,0,1,1,1,0,PI/2,0));
+  const lExt=part(limbGeo(.08,[[0,.026],[.15,.034],[.8,.030],[1,.022]]),shirtMat,lArm,side*.15,0,0,1,1,1,0,0,armRot);
   lExt.visible=false;sleeveMeshes.longExt.push(lExt);
 
   const uBow=new THREE.Group();uBow.position.set(side*.13,0,.041);uArm.add(uBow);
@@ -1511,13 +1526,30 @@ function createBuiltInXiaoyou(){
   }
   uBow.visible=false;ribbonMeshes.push(uBow);
 
-  part(new THREE.CylinderGeometry(.027,.031,.18,12),skinMat,lArm,side*.09,0,0,1,1,1,0,0,PI/2);
+  // elbow ball + tapered forearm (fuller near elbow, slim wrist)
+  part(new THREE.SphereGeometry(.024,12,10),skinSmooth,lArm,0,0,0,1.0,.9,.9);
+  part(limbGeo(.195,[[0,.018],[.07,.028],[.3,.026],[.65,.021],[.92,.017],[1,.011]]),skinSmooth,lArm,side*.092,0,0,1,1,.92,0,0,armRot);
+  part(new THREE.SphereGeometry(.016,10,8),skinSmooth,hand,0,0,0,1.1,.85,.9); // wrist
 
-  part(new THREE.SphereGeometry(.024,10,8),skinMat,hand,side*.025,0,0,1.25,.65,.9);
-  for(let f=-1.5;f<=1.5;f++){
-   part(new THREE.CapsuleGeometry(.0042,.022,4,6),skinMat,hand,side*.052,0,f*.008,1,1,1,0,0,PI/2);
+  // palm: flattened rounded shape, then fingers with knuckles and a relaxed curl
+  part(new THREE.SphereGeometry(.025,14,12),skinSmooth,hand,side*.033,-.002,0,1.5,.48,1.0);
+  part(new THREE.SphereGeometry(.018,12,10),skinSmooth,hand,side*.02,-.004,.012,1.2,.55,.95); // thumb mound
+  const fingerLen=[.042,.048,.045,.035],fingerZ=[.015,.005,-.005,-.0145];
+  for(let f=0;f<4;f++){
+   const fg=new THREE.Group();fg.position.set(side*.064,-.003,fingerZ[f]);fg.rotation.z=-side*.22;hand.add(fg);
+   const L=fingerLen[f],r=.0068-f*.0005;
+   part(new THREE.SphereGeometry(r*1.15,8,7),skinSmooth,fg,0,0,0);
+   part(new THREE.CapsuleGeometry(r,L*.42,4,8),skinSmooth,fg,side*L*.26,0,0,1,1,1,0,0,PI/2);
+   const mid=new THREE.Group();mid.position.set(side*L*.52,0,0);mid.rotation.z=-side*.42;fg.add(mid);
+   part(new THREE.CapsuleGeometry(r*.88,L*.30,4,8),skinSmooth,mid,side*L*.18,0,0,1,1,1,0,0,PI/2);
+   const tip=new THREE.Group();tip.position.set(side*L*.36,0,0);tip.rotation.z=-side*.3;mid.add(tip);
+   part(new THREE.CapsuleGeometry(r*.74,L*.20,4,8),skinSmooth,tip,side*L*.12,0,0,1,1,1,0,0,PI/2);
   }
-  part(new THREE.CapsuleGeometry(.0048,.016,4,6),skinMat,hand,side*.026,-.004,.02,1,1,1,.5,0,PI/3);
+  // thumb on the front side, angled across the palm
+  const th=new THREE.Group();th.position.set(side*.03,-.006,.02);th.rotation.set(.5,side*-.35,-side*.55);hand.add(th);
+  part(new THREE.CapsuleGeometry(.0062,.024,4,8),skinSmooth,th,side*.016,0,0,1,1,1,0,0,PI/2);
+  const thTip=new THREE.Group();thTip.position.set(side*.034,0,0);thTip.rotation.z=-side*.35;th.add(thTip);
+  part(new THREE.CapsuleGeometry(.0052,.016,4,8),skinSmooth,thTip,side*.011,0,0,1,1,1,0,0,PI/2);
  };
  buildArm(1);buildArm(-1);
 
@@ -1527,29 +1559,38 @@ function createBuiltInXiaoyou(){
   const lLeg=mkNode(namePfx+'LowerLeg',uLeg,0,-.38,0);
   const foot=mkNode(namePfx+'Foot',lLeg,0,-.37,0);
 
-  part(new THREE.CylinderGeometry(.068,.048,.38,16),skinMat,uLeg,0,-.19,0,1.06,1,1.1);
-  const thighCurve=part(new THREE.SphereGeometry(.065,14,12),skinMat,uLeg,0,-.14,0,1.05,1.38,1.1);
-  part(new THREE.SphereGeometry(.044,12,10),skinMat,lLeg,0,0,.004);
-  part(new THREE.CylinderGeometry(.046,.032,.37,16),skinMat,lLeg,0,-.185,0,1.03,1,1.06);
-  const calfCurve=part(new THREE.SphereGeometry(.044,12,10),skinMat,lLeg,0,-.13,-.008,1.0,1.38,1.1);
-  legCurveMeshes.push(thighCurve,calfCurve);
+  // thigh: full at top, tapering to the knee; hip ball hides the joint
+  part(new THREE.SphereGeometry(.06,14,12),skinSmooth,uLeg,0,-.015,0,.95,.9,1.0);
+  part(limbGeo(.39,[[0,.048],[.06,.068],[.3,.062],[.6,.053],[.88,.045],[1,.034]],24),skinSmooth,uLeg,0,-.19,0,.96,1,1.08);
+  // knee + calf with a bulge below the knee, slim ankle
+  part(new THREE.SphereGeometry(.039,14,12),skinSmooth,lLeg,0,0,.004,.92,.88,.95);
+  part(limbGeo(.38,[[0,.032],[.06,.043],[.22,.045],[.45,.037],[.75,.028],[.95,.023],[1,.016]],24),skinSmooth,lLeg,0,-.185,0,.94,1,1.05);
+  part(new THREE.SphereGeometry(.024,12,10),skinSmooth,foot,0,-.005,-.004,.9,.95,1.0); // ankle
 
-  part(new THREE.SphereGeometry(.032,12,10),skinMat,foot,0,-.022,-.012,.95,.85,1.1);
-  part(new THREE.BoxGeometry(.056,.024,.095),skinMat,foot,0,-.034,.032);
-  part(new THREE.BoxGeometry(.062,.01,.105),sandalMat,foot,0,-.05,.034);
-  part(new THREE.TorusGeometry(.03,.005,6,14,PI),sandalMat,foot,0,-.032,.045,1,.7,1,0,0,0);
-  part(new THREE.TorusGeometry(.028,.005,6,14,PI),sandalMat,foot,0,-.03,.005,1,.7,1,0,0,0);
-  for(let t=-2;t<=2;t++){
-   const tr=.0065-(Math.abs(t)*.0008);
-   part(new THREE.SphereGeometry(tr,8,6),skinMat,foot,t*.011,-.038,.082,1,.8,1.35);
+  // foot: rounded heel, arch, forefoot (no boxes); toes graded, big toe on inner side
+  part(new THREE.SphereGeometry(.027,14,12),skinSmooth,foot,0,-.028,-.018,.92,.82,1.15); // heel
+  part(new THREE.SphereGeometry(.026,14,12),skinSmooth,foot,0,-.032,.012,.95,.68,1.5);  // midfoot/arch
+  part(new THREE.SphereGeometry(.028,14,12),skinSmooth,foot,0,-.036,.045,1.08,.6,1.25); // forefoot
+  for(let t=0;t<5;t++){
+   const inner=t===0;
+   const tx=-side*.020+side*t*.0105;
+   const tr=inner?.0085:.0068-t*.0007;
+   const tl=inner?.020:.017-t*.0022;
+   part(new THREE.CapsuleGeometry(tr,tl,4,8),skinSmooth,foot,tx,-.042,.082-(t*.003),1,.75,1,PI/2,0,0);
   }
+  // sandal sole follows the foot outline (heel + forefoot pads), straps across
+  part(new THREE.SphereGeometry(.03,14,10),sandalMat,foot,0,-.05,-.016,1.0,.32,1.25);
+  part(new THREE.SphereGeometry(.032,14,10),sandalMat,foot,0,-.05,.04,1.12,.32,1.45);
+  part(new THREE.TorusGeometry(.03,.005,6,16,PI),sandalMat,foot,0,-.034,.052,1.05,.75,1,0,0,0);
+  part(new THREE.TorusGeometry(.027,.005,6,16,PI),sandalMat,foot,0,-.03,.008,1.0,.8,1,0,0,0);
+  part(new THREE.CapsuleGeometry(.004,.03,4,6),sandalMat,foot,side*.012,-.036,.068,1,1,1,.9,0,side*.5); // toe post strap
  };
  buildLeg(1);buildLeg(-1);
 
  outfitCtx={
   knitCtx:kx,knitTex,shirtMat,vestMat,vestTrimMat,shortsMat,beltMat,buckleMat,
   bagMat,bagTrimMat,hatMat,hatBandMat,flowerPinkMat,skinMat,spineTopMesh,
-  shortsMeshes,skirtGroup,sleeveMeshes,vestMeshes,sailorCollarGroup,ribbonMeshes,hibiscusClip,hatGroup,bagGroup,
+  shortsMeshes,skirtGroup,sleeveMeshes,vestMeshes,sailorCollarGroup,ribbonMeshes,hibiscusClip,hatGroup,bagGroup,bagStrap,
   curveGroup,chestCore,legCurveMeshes,bustMeshes,bunnyEarsGroup,catEarsGroup
  };
  applyOutfitToBuiltIn(outfitCtx,S.outfit);
@@ -1608,6 +1649,49 @@ function mountCharacter(v){
  return v;
 }
 
+// Round-4 refine: fix VRM "eaten texture" look (pale face, faint features) at load time,
+// so uploading index.html alone is enough; works with the original brown-hair VRM on GitHub too.
+const _texCache=new Map();
+function enhanceTex(tex,mode){
+ if(!tex||!tex.image||!tex.image.width)return tex;
+ const key=tex.uuid+':'+mode;
+ if(_texCache.has(key))return _texCache.get(key);
+ try{
+  const img=tex.image,c=document.createElement('canvas');c.width=img.width;c.height=img.height;
+  const x=c.getContext('2d',{willReadFrequently:true});x.drawImage(img,0,0);
+  const id=x.getImageData(0,0,c.width,c.height),d=id.data;
+  let hairScale=1;
+  if(mode==='hair'){ // scale luminance toward near-black, auto-detect already-black refined VRM
+   let sum=0,n=0;
+   for(let i=0;i<d.length;i+=64){if(d[i+3]>200){sum+=.299*d[i]+.587*d[i+1]+.114*d[i+2];n++}}
+   const avg=n?sum/n:80;hairScale=Math.min(1.05,Math.max(.42,44/Math.max(avg,1)));
+  }
+  for(let i=0;i<d.length;i+=4){
+   if(d[i+3]===0)continue;
+   let r=d[i],g=d[i+1],b=d[i+2];
+   const lum=.299*r+.587*g+.114*b;
+   if(mode==='hair'){
+    r=lum*hairScale*.90;g=lum*hairScale*.94;b=lum*hairScale*1.14;
+   }else if(mode==='face'){ // warm the skin, pull highlights down, add saturation/contrast
+    const sat=1.32,con=1.14;
+    r=lum+(r-lum)*sat;g=lum+(g-lum)*sat;b=lum+(b-lum)*sat;
+    r=((r/255-.5)*con+.5)*255*.94;g=((g/255-.5)*con+.5)*255*.90;b=((b/255-.5)*con+.5)*255*.87;
+   }else if(mode==='feature'){ // eyeline/lash/brow/mouth/iris: darken + saturate so features read at distance
+    const sat=1.45;
+    r=(lum+(r-lum)*sat)*.58;g=(lum+(g-lum)*sat)*.58;b=(lum+(b-lum)*sat)*.62;
+   }else if(mode==='iris'){
+    const sat=1.5;
+    r=(lum+(r-lum)*sat)*.72;g=(lum+(g-lum)*sat)*.72;b=(lum+(b-lum)*sat)*.78;
+   }
+   d[i]=Math.max(0,Math.min(255,r));d[i+1]=Math.max(0,Math.min(255,g));d[i+2]=Math.max(0,Math.min(255,b));
+  }
+  x.putImageData(id,0,0);
+  const t=new THREE.CanvasTexture(c);
+  t.colorSpace=THREE.SRGBColorSpace;t.wrapS=tex.wrapS;t.wrapT=tex.wrapT;
+  t.flipY=tex.flipY;t.anisotropy=renderer.capabilities.getMaxAnisotropy();
+  _texCache.set(key,t);return t;
+ }catch(e){return tex}
+}
 function loadVRM(url,onp){return new Promise((res,rej)=>loader.load(url,g=>{
  const v=g.userData.vrm;if(!v)return rej(new Error('不是 VRM 檔'));
  VRMUtils.removeUnnecessaryVertices(g.scene);if(VRMUtils.combineSkeletons)VRMUtils.combineSkeletons(g.scene);VRMUtils.rotateVRM0(v);
@@ -1617,12 +1701,39 @@ function loadVRM(url,onp){return new Promise((res,rej)=>loader.load(url,g=>{
    const mats=Array.isArray(o.material)?o.material:[o.material];
    for(const m of mats){
     if(!m)continue;
-    if(m.isMToonMaterial){
+    if(m.isMToonMaterial&&!m.userData._round4){
+     m.userData._round4=true;
      m.outlineWidthFactor*=.42;
-     if('envMapIntensity' in m)m.envMapIntensity=.58;
-     if(m.shadeColorFactor)m.shadeColorFactor.lerp(new THREE.Color(0xd8b4a6),.18);
+     if('envMapIntensity' in m)m.envMapIntensity=.32;
+     const n=m.name||'';
+     // texture clarity: full anisotropy + correct colour space on every colour map
+     for(const k of['map','shadeMultiplyTexture','matcapTexture','rimMultiplyTexture']){
+      const t=m[k];if(t){t.anisotropy=renderer.capabilities.getMaxAnisotropy();t.colorSpace=THREE.SRGBColorSpace;t.needsUpdate=true}
+     }
+     // matcap/rim additive wash was bleaching the face; cut it down hard on skin/face
+     if(m.matcapFactor)m.matcapFactor.multiplyScalar(/FACE|SKIN|EYE/i.test(n)?.18:.45);
+     if(m.parametricRimColorFactor)m.parametricRimColorFactor.multiplyScalar(.5);
+     if(/Hair_00_HAIR/i.test(n)){
+      const t=enhanceTex(m.map,'hair');m.map=t;m.shadeMultiplyTexture=t;
+      if(m.color)m.color.setRGB(1,1,1);
+      if(m.shadeColorFactor)m.shadeColorFactor.setRGB(.55,.57,.68);
+     }else if(/Face_00_SKIN/i.test(n)){
+      const t=enhanceTex(m.map,'face');m.map=t;m.shadeMultiplyTexture=t;
+      if(m.color)m.color.setRGB(.97,.93,.90);
+      if(m.shadeColorFactor)m.shadeColorFactor.setRGB(.86,.72,.68);
+     }else if(/Body_00_SKIN/i.test(n)){
+      if(m.color)m.color.setRGB(.90,.83,.79); // hands/neck were still washed white vs face
+      if(m.shadeColorFactor)m.shadeColorFactor.setRGB(.84,.70,.66);
+     }else if(/EyeIris/i.test(n)){
+      const t=enhanceTex(m.map,'iris');m.map=t;m.shadeMultiplyTexture=t;
+     }else if(/FaceMouth|FaceEyeline|FaceEyelash|FaceBrow|EyeExtra/i.test(n)){
+      const t=enhanceTex(m.map,'feature');m.map=t;m.shadeMultiplyTexture=t;
+     }else if(m.shadeColorFactor){
+      m.shadeColorFactor.multiplyScalar(.88);
+     }
+     m.needsUpdate=true;
     }else if('envMapIntensity' in m){
-     m.envMapIntensity=.58;
+     m.envMapIntensity=.4;
     }
    }
   }
@@ -1640,10 +1751,10 @@ function pose(name,t,ph){
  r.leftUpperArm=[0,0,-1.22+b*.02];r.rightUpperArm=[0,0,1.22-b*.02];r.leftLowerArm=[0,-.18,0];r.rightLowerArm=[0,.18,0];r.chest=[b*.015*bm,0,0];r.upperChest=[b*.01*bm,0,0];
  const sitLegs=()=>{r.leftUpperLeg=[-1.5,0,.05];r.rightUpperLeg=[-1.5,0,-.05];r.leftLowerLeg=[1.45,0,0];r.rightLowerLeg=[1.45,0,0]};
  switch(name){
-  case 'idle':{const s=Math.sin(t*.55);r.hips=[0,s*.05,0];r.spine=[0,0,s*.015];r.head=[.03,0,-s*.03];r.leftHand=[0,0,-.1];r.rightHand=[0,0,.1];break}
+  case 'idle':{const s=Math.sin(t*.55);r.hips=[0,s*.05,0];r.spine=[0,0,s*.015];r.head=[.03,0,-s*.03];r.leftUpperArm=[-.05,0,-1.13+s*.03];r.rightUpperArm=[-.05,0,1.13+s*.03];r.leftLowerArm=[0,-.38,0];r.rightLowerArm=[0,.38,0];r.leftHand=[0,0,-.18];r.rightHand=[0,0,.18];break}
   case 'walk':{const s=Math.sin(ph),c=Math.cos(ph);
    r.leftUpperLeg=[-.5*s,0,.02];r.rightUpperLeg=[.5*s,0,-.02];r.leftLowerLeg=[.12+.8*Math.max(0,c),0,0];r.rightLowerLeg=[.12+.8*Math.max(0,-c),0,0];
-   r.leftFoot=[.15*s,0,0];r.rightFoot=[-.15*s,0,0];r.leftUpperArm=[.35*s,0,-1.25];r.rightUpperArm=[-.35*s,0,1.25];r.leftLowerArm=[0,-.3,0];r.rightLowerArm=[0,.3,0];
+   r.leftFoot=[.15*s,0,0];r.rightFoot=[-.15*s,0,0];r.leftUpperArm=[.35*s,0,-1.18];r.rightUpperArm=[-.35*s,0,1.18];r.leftLowerArm=[0,-.45-.15*Math.max(0,-s),0];r.rightLowerArm=[0,.45+.15*Math.max(0,s),0];r.leftHand=[0,0,-.15];r.rightHand=[0,0,.15];
    r.hips=[0,-.07*s,0];r.spine=[.04,.05*s,0];r.head=[0,-.04*s,0];break}
   case 'sit':sitLegs();r.leftUpperArm=[-.45,0,-1.2];r.rightUpperArm=[-.45,0,1.2];r.leftLowerArm=[0,-.9,0];r.rightLowerArm=[0,.9,0];r.spine=[.04,0,0];r.head=[.04+Math.sin(t*.4)*.03,Math.sin(t*.3)*.1,0];break;
   case 'eat':{sitLegs();const k=(1-Math.cos(t*2.2))/2;r.leftUpperArm=[-.45,0,-1.2];r.leftLowerArm=[0,-.9,0];
