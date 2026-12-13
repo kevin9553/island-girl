@@ -913,23 +913,37 @@ function attachAccessories(v){
   const head=v.humanoid.getRawBoneNode('head');
   if(head){
    const grad=(()=>{const c=document.createElement('canvas');c.width=4;c.height=1;const x=c.getContext('2d');x.fillStyle='#8f8a96';x.fillRect(0,0,2,1);x.fillStyle='#ffffff';x.fillRect(2,0,2,1);const t=new THREE.CanvasTexture(c);t.minFilter=t.magFilter=THREE.NearestFilter;return t})();
-   const hairMat=new THREE.MeshToonMaterial({color:0x26272f,gradientMap:grad});
-   const hairHiMat=new THREE.MeshBasicMaterial({color:0x4a5064,transparent:true,opacity:.5});
+   // Round-5: standard material so light falls off across the back hair instead of
+   // one flat toon tone (the old back sheet read as a black board from behind).
+   const hairMat=new THREE.MeshStandardMaterial({color:0x2e3038,roughness:.42,metalness:.04});
+   const hairMat2=new THREE.MeshStandardMaterial({color:0x3b3e49,roughness:.48,metalness:.03});
+   const hairHiMat=new THREE.MeshBasicMaterial({color:0x6a7290,transparent:true,opacity:.5});
    const g=new THREE.Group();g.name='LongHairGroup';
    const part=(geo,mat,x,y,z,sx=1,sy=1,sz=1,rx=0,ry=0,rz=0)=>{
     const m=new THREE.Mesh(geo,mat);
     m.position.set(x,y,z);m.scale.set(sx,sy,sz);m.rotation.set(rx,ry,rz);
     m.castShadow=true;m.frustumCulled=false;g.add(m);return m;
    };
-   // back sheet: layered flattened ellipsoids + strand cones, hem near waist (head-local y~-0.62)
-   part(new THREE.SphereGeometry(1,24,18),hairMat,0,-.25,.125,.096,.27,.046,-.05,0,0);
-   part(new THREE.SphereGeometry(1,20,16),hairMat,0,-.15,.115,.104,.19,.050,-.04,0,0);
-   for(let i=-2;i<=2;i++){
-    const len=.50-Math.abs(i)*.035;
-    part(new THREE.CylinderGeometry(.021,.013,len,8),hairMat,i*.040,.02-len/2,.128+Math.abs(i)*.004,1.25,1,.55,-.03,0,i*.02);
-    part(new THREE.ConeGeometry(.014,.12,8),hairMat,i*.040,.02-len-.045,.13+Math.abs(i)*.004,1.25,1,.55,PI,0,i*.02);
-    if(i!==0)part(new THREE.CylinderGeometry(.004,.002,len*.82,5),hairHiMat,i*.040+.012,-len*.41,.166,1,1,.4,-.03,0,i*.02);
+   // Round-5 back hair: crown blend + overlapping tapered locks that follow the
+   // back curve (z peaks mid-back, tucks in at the hem), irregular lengths and
+   // sparse uneven highlights, instead of one flat sheet with a straight top edge.
+   // crown cap bridging the bob into the back hair, no horizontal seam
+   part(new THREE.SphereGeometry(1,24,18),hairMat,0,.030,.055,.106,.145,.092,-.28,0,0);
+   part(new THREE.SphereGeometry(1,20,16),hairMat2,0,-.045,.098,.100,.120,.058,-.16,0,0);
+   const lockLens=[.46,.53,.49,.56,.50,.54,.45];
+   for(let i=-3;i<=3;i++){
+    const len=lockLens[i+3],x0=i*.031,mat=(i%2===0)?hairMat:hairMat2,zo=(Math.abs(i)%2)*.007;
+    // three stacked flattened ellipsoids per lock: narrow at crown, fuller
+    // mid-back, converging and tapering toward the tip
+    part(new THREE.SphereGeometry(1,16,12),mat,x0*.82,.015,.104,.0245,.115,.034,-.10,0,i*.018);
+    part(new THREE.SphereGeometry(1,16,12),mat,x0,-len*.42,.130+zo-Math.abs(i)*.004,.0275,len*.30,.036,-.03,0,i*.012);
+    part(new THREE.SphereGeometry(1,16,12),mat,x0*.90,-len*.78,.119+zo-Math.abs(i)*.003,.0215,len*.24,.030,.05,0,i*.006);
+    part(new THREE.ConeGeometry(.016,.11,10),mat,x0*.88,-len-.028,.117-Math.abs(i)*.003,1.15,1,.62,PI,0,i*.006);
    }
+   // a few uneven highlight streaks (varied x/length/tilt, not barcode-regular)
+   const his=[[-.058,.30,-.16,.012],[-.020,.40,-.24,-.008],[.026,.34,-.20,.010],[.066,.24,-.13,-.014]];
+   for(const [hx,hl,hy,hr] of his)
+    part(new THREE.SphereGeometry(1,10,8),hairHiMat,hx,hy,.166-Math.abs(hx)*.25,.007,hl/2,.006,-.03,0,hr);
    // side sheets joining the bob to the back sheet
    for(const side of[1,-1]){
     part(new THREE.SphereGeometry(1,18,14),hairMat,side*.104,-.20,.035,.038,.26,.075,-.02,side*-.12,side*.04);
@@ -1179,10 +1193,14 @@ function applyOutfitToVRM(v, outfitId){
  v.scene.traverse(o=>{
   if(!o.isMesh||!o.material)return;
   const mats=Array.isArray(o.material)?o.material:[o.material];
-  let isHat=false;
+  let isHat=false,isCoat=false;
   for(const m of mats){
    if(!m)continue;const n=m.name||'';
    if(/^Xiaoyou|Hat|Accessory/i.test(n))isHat=true;
+   // Round-5: the cream cardigan is its own Body primitive (Tops CLOTH);
+   // the black lace camisole + bare arms are painted on the SKIN primitives
+   // underneath, so hiding this mesh really takes the coat off.
+   if(/Tops?_/i.test(n)&&/CLOTH/i.test(n))isCoat=true;
    let tint=null;
    if(/Tops?_/i.test(n)&&/CLOTH/i.test(n))tint=p[0];
    else if(/Bottoms?_/i.test(n)&&/CLOTH/i.test(n))tint=p[1];
@@ -1193,6 +1211,7 @@ function applyOutfitToVRM(v, outfitId){
    if(m.shadeColorFactor){if(!m.userData._baseShade)m.userData._baseShade=m.shadeColorFactor.clone();m.shadeColorFactor.copy(m.userData._baseShade).multiply(tmp.setHex(tint))}
   }
   if(isHat)o.visible=p[3]&&S.acc!==false&&!S.coatOff;
+  if(isCoat)o.visible=!S.coatOff;
  });
  // long hair stays in every outfit (it is her hair); hibiscus shows only without the straw hat
  if(v.scene.userData.longHairGroup)v.scene.userData.longHairGroup.visible=true;
