@@ -1258,10 +1258,20 @@ function attachAccessories(v){
    for(const side of[1,-1]){
     part(new THREE.SphereGeometry(1,18,14),hairMat,side*.089,-.18,.028,.023,.21,.052,-.02,side*-.12,side*.04);
     part(lockGeo,hairMat2,side*.082,-.36,.045,.016,.13,.036,.05,side*-.08,side*.03);
-    // front locks over the chest, tips near waist (unchanged from round-5)
-    part(new THREE.SphereGeometry(1,18,14),hairMat,side*.096,-.24,-.082,.038,.26,.030,-.04,side*.08,side*.03);
-    part(new THREE.ConeGeometry(.026,.14,10),hairMat,side*.098,-.535,-.086,1.15,1,.8,PI,0,side*.03);
-    part(new THREE.CylinderGeometry(.0035,.002,.38,5),hairHiMat,side*.088,-.24,-.112,1,1,.4,-.04,0,side*.03);
+    // Round-10: front locks rebuilt like the round-9 back hair. Kevin's
+    // playtest screenshot showed two huge solid black columns covering the
+    // chest and arms. Now 5 fine locks per side, ~40% narrower, half the
+    // thickness, strand texture, uneven waist-length tips, tucked slightly
+    // outward so the chest and arms stay visible.
+    for(let i=0;i<5;i++){
+     const u=i/4-.5,fx=side*(.088+u*.034),flen=.50-Math.abs(u)*.07+[0,.014,-.01,.008,-.016][i];
+     const fmat=(i%2)?hairMat2:hairMat,fz=-.078-Math.abs(u)*.010;
+     part(lockGeo,fmat,fx*.92,-.06,fz+.008,.0105,.085,.020,-.10,side*.10,side*(.05+u*.04));
+     part(lockGeo,fmat,fx,-flen*.36,fz,.011,flen*.26,.016,-.03,side*.06,side*(.03+u*.03));
+     part(lockGeo,fmat,fx*1.02,-flen*.68,fz-.004,.0095,flen*.24,.014,.03,side*.04,side*(.02+u*.02));
+     part(new THREE.ConeGeometry(.0085,.05,8),fmat,fx*1.03,-flen-.005,fz-.008,1,1,.55,PI+.06,0,side*.02);
+     if(i%2===0)part(lockGeo,hairHiMat,fx+side*.004,-flen*.45,fz-.014,.002,flen*.28,.0025,0,0,side*.03);
+    }
    }
    head.add(g);
    v.scene.userData.longHairGroup=g;
@@ -2076,33 +2086,138 @@ function loadBuiltIn(){
 }
 
 const Z=[0,0,0],_e=new THREE.Euler(),_q=new THREE.Quaternion();
+/* Round-10 de-robotizing: Kevin's playtest screenshot (sitting on the bench)
+   read as a mannequin -- upper/forearm aligned into one straight line, fingers
+   fully splayed (finger bones were never driven), static constant poses, head
+   locked staring at the camera, two solid front-hair columns (fixed in
+   attachAccessories). Fixes: asymmetric relaxed sit, finger curl, breathing +
+   weight shift + gaze wander in every pose, random-interval micro actions
+   (hair touch / stretch / foot swing / look around), walk hip roll + hand lag. */
+let micro=null,microNext=6;
+const FINGERS=['Index','Middle','Ring','Little'];
+function microEnv(name,t){
+ if(!['idle','sit','gaze','dangle'].includes(name)){micro=null;return null}
+ if(micro&&t>micro.t0+micro.dur){micro=null;microNext=t+7+Math.random()*14}
+ if(!micro&&t>=microNext){
+  const kinds=name==='idle'||name==='gaze'?['hair','stretch','look']:['hair','foot','look','stretch'];
+  micro={k:kinds[Math.floor(Math.random()*kinds.length)],t0:t,dur:2.2+Math.random()*1.6};
+ }
+ if(!micro)return null;
+ const p=(t-micro.t0)/micro.dur;
+ return{k:micro.k,e:Math.sin(Math.PI*Math.min(1,Math.max(0,p))),p};
+}
 function pose(name,t,ph){
  const r={},b=Math.sin(t*1.7),bm=bustMotion();
- r.leftUpperArm=[0,0,-1.22+b*.02];r.rightUpperArm=[0,0,1.22-b*.02];r.leftLowerArm=[0,-.18,0];r.rightLowerArm=[0,.18,0];r.chest=[b*.015*bm,0,0];r.upperChest=[b*.01*bm,0,0];
- const sitLegs=()=>{r.leftUpperLeg=[-1.5,0,.05];r.rightUpperLeg=[-1.5,0,-.05];r.leftLowerLeg=[1.45,0,0];r.rightLowerLeg=[1.45,0,0]};
+ // gaze wander: incommensurate sines so the head never repeats mechanically
+ const gw=Math.sin(t*.37)*.55+Math.sin(t*.83+1.7)*.3+Math.sin(t*.13+.6)*.45;
+ const gp=Math.sin(t*.29+2.1)*.6+Math.sin(t*.71)*.25;
+ const sway=Math.sin(t*.45),sway2=Math.sin(t*.45+1.9);
+ r._curl=.30+.05*Math.sin(t*.9); // relaxed finger curl, breathing slightly
+ r.leftUpperArm=[-.04,0,-1.16+b*.018*bm];r.rightUpperArm=[-.04,0,1.16-b*.018*bm];
+ r.leftLowerArm=[0,-.34,0];r.rightLowerArm=[0,.34,0];
+ r.leftHand=[.12,0,-.14];r.rightHand=[.12,0,.14];
+ r.chest=[b*.016*bm,0,sway*.008];r.upperChest=[b*.011*bm,0,0];
+ r.neck=[b*.006*bm,gw*.05,sway*.01];
+ const sitLegs=(spread=.1)=>{ // knees apart, one foot a little ahead, feet flat
+  r.leftUpperLeg=[-1.44,0,spread];r.rightUpperLeg=[-1.53,0,-spread*.75];
+  r.leftLowerLeg=[1.40,0,0];r.rightLowerLeg=[1.52,0,0];
+  r.leftFoot=[-.10,.10,0];r.rightFoot=[.02,-.07,0]};
  switch(name){
-  case 'idle':{const s=Math.sin(t*.55);r.hips=[0,s*.05,0];r.spine=[0,0,s*.015];r.head=[.03,0,-s*.03];r.leftUpperArm=[-.05,0,-1.13+s*.03];r.rightUpperArm=[-.05,0,1.13+s*.03];r.leftLowerArm=[0,-.38,0];r.rightLowerArm=[0,.38,0];r.leftHand=[0,0,-.18];r.rightHand=[0,0,.18];break}
+  case 'idle':{ // weight shift hip->spine counter, arms sway out of phase
+   r.hips=[0,sway*.05,sway*.028];r.spine=[.015,sway*.02,-sway*.022];
+   r.head=[.02+gp*.045,gw*.13,-sway*.035];
+   r.leftUpperArm=[-.06+sway2*.03,0,-1.12+sway*.035+b*.018*bm];
+   r.rightUpperArm=[-.03+sway*.03,0,1.15+sway2*.03-b*.018*bm];
+   r.leftLowerArm=[0,-.42+sway*.05,0];r.rightLowerArm=[0,.36+sway2*.05,0];
+   break}
   case 'walk':{const s=Math.sin(ph),c=Math.cos(ph);
-   r.leftUpperLeg=[-.5*s,0,.02];r.rightUpperLeg=[.5*s,0,-.02];r.leftLowerLeg=[.12+.8*Math.max(0,c),0,0];r.rightLowerLeg=[.12+.8*Math.max(0,-c),0,0];
-   r.leftFoot=[.15*s,0,0];r.rightFoot=[-.15*s,0,0];r.leftUpperArm=[.35*s,0,-1.18];r.rightUpperArm=[-.35*s,0,1.18];r.leftLowerArm=[0,-.45-.15*Math.max(0,-s),0];r.rightLowerArm=[0,.45+.15*Math.max(0,s),0];r.leftHand=[0,0,-.15];r.rightHand=[0,0,.15];
-   r.hips=[0,-.07*s,0];r.spine=[.04,.05*s,0];r.head=[0,-.04*s,0];break}
-  case 'sit':sitLegs();r.leftUpperArm=[-.45,0,-1.2];r.rightUpperArm=[-.45,0,1.2];r.leftLowerArm=[0,-.9,0];r.rightLowerArm=[0,.9,0];r.spine=[.04,0,0];r.head=[.04+Math.sin(t*.4)*.03,Math.sin(t*.3)*.1,0];break;
-  case 'eat':{sitLegs();const k=(1-Math.cos(t*2.2))/2;r.leftUpperArm=[-.45,0,-1.2];r.leftLowerArm=[0,-.9,0];
-   r.rightUpperArm=[-.3-.25*k,.45*k,1.25-.1*k];r.rightLowerArm=[0,.9+1.45*k,0];r.rightHand=[0,0,-.3*k];r.spine=[.08,0,0];r.head=[.08-.08*k,0,0];break}
-  case 'dangle':{sitLegs();const s=Math.sin(t*2);r.leftLowerLeg=[1.35+s*.3,0,0];r.rightLowerLeg=[1.35-s*.3,0,0];r.leftUpperArm=[.5,0,-1.3];r.rightUpperArm=[.5,0,1.3];r.spine=[-.12,0,0];r.head=[-.05,Math.sin(t*.35)*.15,0];break}
-  case 'crouch':r.leftUpperLeg=[-2.0,0,.22];r.rightUpperLeg=[-2.0,0,-.22];r.leftLowerLeg=[2.35,0,0];r.rightLowerLeg=[2.35,0,0];r.leftFoot=[-.35,0,0];r.rightFoot=[-.35,0,0];
-   r.spine=[.35,0,0];r.chest=[.1,0,0];r.head=[.15,Math.sin(t*.5)*.15,0];r.leftUpperArm=[-1.0,0,-1.0];r.rightUpperArm=[-1.0+Math.sin(t*1.3)*.15,0,1.0];r.leftLowerArm=[0,-.6,0];r.rightLowerArm=[0,.6,0];break;
-  case 'gaze':r.leftUpperArm=[.12,0,-1.3];r.rightUpperArm=[.12,0,1.3];r.leftLowerArm=[0,-.3,0];r.rightLowerArm=[0,.3,0];r.head=[-.06,Math.sin(t*.25)*.12,0];r.hips=[0,Math.sin(t*.5)*.04,0];break;
-  case 'sleep':r.leftUpperArm=[0,0,-1.38];r.rightUpperArm=[0,0,1.38];r.leftUpperLeg=[-.08,0,.02];r.rightUpperLeg=[-.08,0,-.02];r.leftLowerLeg=[.12,0,0];r.rightLowerLeg=[.12,0,0];r.head=[0,.35,0];r.chest=[Math.sin(t*1.1)*.025*bm,0,0];r.upperChest=[Math.sin(t*1.1)*.015*bm,0,0];r.leftLowerArm=[0,-.3,0];r.rightLowerArm=[0,.3,0];break;
-  case 'dance':{const s=Math.sin(t*4),a=Math.abs(Math.sin(t*4));r.leftUpperArm=[0,0,-.3+.8*s];r.rightUpperArm=[0,0,.3+.8*s];r.leftLowerArm=[0,0,.4];r.rightLowerArm=[0,0,-.4];
-   r.leftUpperLeg=[-.25*a,0,.06];r.rightUpperLeg=[-.25*a,0,-.06];r.leftLowerLeg=[.5*a,0,0];r.rightLowerLeg=[.5*a,0,0];r.hips=[0,0,s*.08];r.spine=[0,0,-s*.08];r.head=[0,0,s*.1];break}
+   r.leftUpperLeg=[-.5*s,0,.02];r.rightUpperLeg=[.5*s,0,-.02];
+   r.leftLowerLeg=[.12+.8*Math.max(0,c),0,0];r.rightLowerLeg=[.12+.8*Math.max(0,-c),0,0];
+   r.leftFoot=[.15*s,0,0];r.rightFoot=[-.15*s,0,0];
+   r.leftUpperArm=[.36*s,0,-1.16];r.rightUpperArm=[-.36*s,0,1.16];
+   r.leftLowerArm=[0,-.48-.18*Math.max(0,-s),0];r.rightLowerArm=[0,.48+.18*Math.max(0,s),0];
+   r.leftHand=[.1,0,-.15+.1*Math.sin(ph-.7)];r.rightHand=[.1,0,.15-.1*Math.sin(ph-.7)]; // hand lag
+   r.hips=[0,-.08*s,.05*s];r.spine=[.045,.06*s,-.04*s]; // hip roll + counter
+   r.chest=[.02+b*.008*bm,-.03*s,-.02*s];r.head=[.02*Math.abs(c),-.05*s,.015*s];
+   r._curl=.22;break}
+  case 'sit':{sitLegs(.14);
+   // asymmetric: left forearm rests across the thigh, right hand props
+   // lightly on the bench beside the hip; elbows bent, wrists droop
+   r.hips=[.02,.08,.02];r.spine=[.10+gp*.012,.04,-.025];r.chest=[.02+b*.014*bm,0,sway*.006];
+   r.head=[.02+gp*.05,gw*.16,-.07+sway*.02]; // slight tilt, looking out to sea
+   r.leftUpperArm=[-.34+sway*.015,0,-1.0+b*.015*bm];
+   r.leftLowerArm=[0,-1.28+sway2*.03,0];r.leftHand=[.3,.15,-.25];
+   r.rightUpperArm=[.18,0,1.3-b*.015*bm];
+   r.rightLowerArm=[0,.55,0];r.rightHand=[.38,-.1,.32];
+   break}
+  case 'eat':{sitLegs(.08);const k=(1-Math.cos(t*2.2))/2;
+   r.hips=[.02,.03,0];r.spine=[.09,.02,0];r.head=[.09-.09*k+gp*.02,gw*.05,0];
+   r.leftUpperArm=[-.22,0,-1.08];r.leftLowerArm=[0,-.95,0];r.leftHand=[.25,.1,-.2];
+   r.rightUpperArm=[-.3-.25*k,.45*k,1.22-.12*k];r.rightLowerArm=[0,.85+1.5*k,0];r.rightHand=[.1,0,-.3*k];
+   r._curl=.3+.25*k;break}
+  case 'dangle':{sitLegs(.12);const s=Math.sin(t*2.1),s2=Math.sin(t*2.1+2.4);
+   r.leftLowerLeg=[1.32+s*.3,0,0];r.rightLowerLeg=[1.32+s2*.3,0,0];
+   r.leftFoot=[-.2+s*.15,0,0];r.rightFoot=[-.2+s2*.15,0,0];
+   r.hips=[-.03,sway*.04,sway*.02];r.spine=[-.09,0,-sway*.015];
+   r.head=[-.04+gp*.04,gw*.15,sway*.03];
+   r.leftUpperArm=[.34,0,-1.26+b*.015*bm];r.rightUpperArm=[.38,0,1.24-b*.015*bm];
+   r.leftLowerArm=[0,-.22,0];r.rightLowerArm=[0,.26,0];
+   r.leftHand=[.3,0,-.25];r.rightHand=[.3,0,.25];break}
+  case 'crouch':r.leftUpperLeg=[-2.0,0,.24];r.rightUpperLeg=[-1.92,0,-.20];
+   r.leftLowerLeg=[2.35,0,0];r.rightLowerLeg=[2.28,0,0];
+   r.leftFoot=[-.35,.08,0];r.rightFoot=[-.3,-.06,0];
+   r.hips=[.05,sway*.03,0];r.spine=[.34,0,sway*.01];r.chest=[.1+b*.012*bm,0,0];
+   r.head=[.14+gp*.03,gw*.14,0];
+   r.leftUpperArm=[-.95+sway*.03,0,-1.02];r.rightUpperArm=[-.95+Math.sin(t*1.3)*.16,0,1.0];
+   r.leftLowerArm=[0,-.55,0];r.rightLowerArm=[0,.6+Math.sin(t*1.3+1)*.12,0];
+   r._curl=.4;break;
+  case 'gaze':r.hips=[0,sway*.04,sway*.02];r.spine=[-.02,sway*.015,-sway*.015];
+   r.head=[-.05+gp*.04,gw*.18,-sway*.025];
+   r.leftUpperArm=[.10+sway*.02,0,-1.27+b*.016*bm];r.rightUpperArm=[.13+sway2*.02,0,1.25-b*.016*bm];
+   r.leftLowerArm=[0,-.3,0];r.rightLowerArm=[0,.34,0];break;
+  case 'sleep':r.leftUpperArm=[0,0,-1.38];r.rightUpperArm=[0,0,1.38];
+   r.leftUpperLeg=[-.08,0,.03];r.rightUpperLeg=[-.05,0,-.02];
+   r.leftLowerLeg=[.14,0,0];r.rightLowerLeg=[.10,0,0];
+   r.head=[0,.35,0];r.chest=[Math.sin(t*1.1)*.025*bm,0,0];r.upperChest=[Math.sin(t*1.1)*.015*bm,0,0];
+   r.leftLowerArm=[0,-.3,0];r.rightLowerArm=[0,.3,0];r._curl=.38;break;
+  case 'dance':{const s=Math.sin(t*4),a=Math.abs(Math.sin(t*4));
+   r.leftUpperArm=[0,0,-.3+.8*s];r.rightUpperArm=[0,0,.3+.8*s];
+   r.leftLowerArm=[0,0,.4];r.rightLowerArm=[0,0,-.4];
+   r.leftUpperLeg=[-.25*a,0,.06];r.rightUpperLeg=[-.25*a,0,-.06];
+   r.leftLowerLeg=[.5*a,0,0];r.rightLowerLeg=[.5*a,0,0];
+   r.hips=[0,0,s*.08];r.spine=[0,0,-s*.08];r.head=[0,gw*.05,s*.1];r._curl=.15;break}
+ }
+ // occasional micro actions, random interval, smooth in/out envelope
+ const m=microEnv(name,t);
+ if(m){const e=m.e;
+  if(m.k==='hair'){ // right hand rises to brush hair back, head tilts into it
+   r.rightUpperArm=[r.rightUpperArm[0]-.55*e,.3*e,r.rightUpperArm[2]-1.05*e];
+   r.rightLowerArm=[0,r.rightLowerArm[1]+1.55*e,0];
+   r.rightHand=[.2*e,0,.3*e];r.head=[r.head[0]+.05*e,r.head[1]-.12*e,r.head[2]+.10*e];
+   r._curl=.3-.18*e;
+  }else if(m.k==='stretch'){ // both arms lift sideways-up, spine arches
+   r.leftUpperArm=[r.leftUpperArm[0]-.5*e,0,r.leftUpperArm[2]+1.72*e];
+   r.rightUpperArm=[r.rightUpperArm[0]-.5*e,0,r.rightUpperArm[2]-1.72*e];
+   r.leftLowerArm=[0,r.leftLowerArm[1]+.55*e,0];r.rightLowerArm=[0,r.rightLowerArm[1]-.55*e,0];
+   r.spine=[(r.spine?r.spine[0]:0)-.10*e,r.spine?r.spine[1]:0,0];
+   r.head=[r.head[0]-.14*e,r.head[1],r.head[2]];r._curl=.3-.22*e;
+  }else if(m.k==='foot'){ // seated foot swing, one leg then settles
+   const s=Math.sin(m.p*Math.PI*4)*e;
+   r.rightLowerLeg=[r.rightLowerLeg[0]+s*.22,0,0];
+   r.rightFoot=[r.rightFoot[0]+s*.3,0,0];
+   r.head=[r.head[0]+.04*e,r.head[1]+.08*e,r.head[2]];
+  }else if(m.k==='look'){ // glance to one side and back
+   r.head=[r.head[0]+.03*e,r.head[1]+.55*e,r.head[2]+.06*e];
+   r.neck=[r.neck[0],r.neck[1]+.22*e,r.neck[2]];
+   r.spine=[(r.spine?r.spine[0]:0),.12*e,r.spine?r.spine[2]:0];
+  }
  }
  return r;
 }
 function overlay(r,k,t){
- if(k==='wave'){r.rightUpperArm=[-.25,0,-.95];r.rightLowerArm=[0,0,-.55+.4*Math.sin(t*12)];r.head=[0,0,.08]}
- else if(k==='jump'){r.leftUpperArm=[0,0,.95];r.rightUpperArm=[0,0,-.95];r.leftLowerArm=[0,0,.3];r.rightLowerArm=[0,0,-.3]}
- else if(k==='shy'){r.head=[.15,0,.18];r.neck=[.05,0,.06];r.leftUpperArm=[-.55,0,-1.2];r.rightUpperArm=[-.55,0,1.2];r.leftLowerArm=[0,-1.3,0];r.rightLowerArm=[0,1.3,0]}
+ if(k==='wave'){r.rightUpperArm=[-.25,0,-.95];r.rightLowerArm=[0,0,-.55+.4*Math.sin(t*12)];r.head=[0,0,.08];r._curl=.06}
+ else if(k==='jump'){r.leftUpperArm=[0,0,.95];r.rightUpperArm=[0,0,-.95];r.leftLowerArm=[0,0,.3];r.rightLowerArm=[0,0,-.3];r._curl=.12}
+ else if(k==='shy'){r.head=[.15,0,.18];r.neck=[.05,0,.06];r.leftUpperArm=[-.55,0,-1.2];r.rightUpperArm=[-.55,0,1.2];r.leftLowerArm=[0,-1.3,0];r.rightLowerArm=[0,1.3,0];r._curl=.5}
  else if(k==='nod'){r.head=[.12+.1*Math.sin(t*8),0,0]}
 }
 function applyBustMotion(t){
@@ -2113,7 +2228,23 @@ function applyBustMotion(t){
   mesh.position.set(basePos[0]+side*(bs-1)*0.012,basePos[1]+(bs-1)*0.008+ph*.005*bm,basePos[2]+(bs-1)*0.022+ph*.004*bm);
  });
 }
-function applyPose(r,k){const f=(vrm.meta&&vrm.meta.metaVersion==='0')?-1:1;for(const b of BONES){const n=vrm.humanoid.getNormalizedBoneNode(b);if(!n)continue;const v=r[b]||Z;_e.set(v[0]*f,v[1],v[2]*f);_q.setFromEuler(_e);n.quaternion.slerp(_q,k)}}
+function applyPose(r,k){const f=(vrm.meta&&vrm.meta.metaVersion==='0')?-1:1;
+ for(const b of BONES){const n=vrm.humanoid.getNormalizedBoneNode(b);if(!n)continue;const v=r[b]||Z;_e.set(v[0]*f,v[1],v[2]*f);_q.setFromEuler(_e);n.quaternion.slerp(_q,k)}
+ // Round-10: drive finger bones with a relaxed curl (never driven before, so
+ // hands were flat with fingers fully splayed). Built-in model has no finger
+ // nodes and is skipped; its fingers are pre-curled geometry.
+ if(!vrm.isBuiltIn){const curl=r._curl??.3;
+  for(const[side,sgn]of[['left',1],['right',-1]]){
+   for(const fg of FINGERS){
+    const seg=[['Proximal',.55],['Intermediate',.75],['Distal',.45]];
+    for(const[suf,amt]of seg){const n=vrm.humanoid.getNormalizedBoneNode(side+fg+suf);if(!n)continue;
+     _e.set(0,0,sgn*curl*amt*f);_q.setFromEuler(_e);n.quaternion.slerp(_q,k)}
+   }
+   const th=vrm.humanoid.getNormalizedBoneNode(side+'ThumbProximal');
+   if(th){_e.set(0,sgn*curl*.3,sgn*curl*.25*f);_q.setFromEuler(_e);th.quaternion.slerp(_q,k)}
+  }
+ }
+}
 
 /* ---------- behaviour ---------- */
 let act={k:'idle',stage:'do',path:[],until:T()+5,pl:null},react=null,walkPh=0,lastAct='idle';
@@ -2419,6 +2550,10 @@ function env(t){
 
 /* ---------- main loop ---------- */
 const clock=new THREE.Clock();let frame=0,saveT=0;const w=V(),w2=V(),camLocal=V();
+/* Round-10: pose-transition easing state + wandering gaze target (eyes used
+   to lock onto the camera), double-blink state. */
+let prevPname='',poseTrans=1,blinkPhase=0,blinkDouble=false;
+const gazeObj=new THREE.Object3D();scene.add(gazeObj);
 function loop(){
  const dt=Math.min(clock.getDelta(),.1),t=clock.elapsedTime;frame++;
  if(vrm){
@@ -2446,19 +2581,43 @@ function loop(){
   const r=pose(pname,t,walkPh);
   if(react&&!lying)overlay(r,react.k,t);
   if(!lying&&pname!=='walk'&&pname!=='dance'){ch.updateMatrixWorld();camLocal.copy(camera.position);ch.worldToLocal(camLocal);const yaw=clamp(Math.atan2(camLocal.x,camLocal.z),-1.1,1.1);
-   if(Math.abs(yaw)<1.1&&camera.position.distanceTo(ch.position)<12){r.head=(r.head||[0,0,0]).slice();r.head[1]+=yaw*.55;r.neck=[(r.neck||Z)[0],yaw*.3,(r.neck||Z)[2]]}}
-  applyPose(r,Math.min(1,dt*(pname==='walk'?12:6)));
+   // Round-10: softer head-to-camera (was .55, read as staring) + the gaze
+   // wander already in the pose keeps a natural offset
+   if(Math.abs(yaw)<1.1&&camera.position.distanceTo(ch.position)<12){const kf=busy?.5:.34;r.head=(r.head||[0,0,0]).slice();r.head[1]+=yaw*kf;r.neck=[(r.neck||Z)[0],(r.neck?r.neck[1]:0)+yaw*kf*.55,(r.neck||Z)[2]]}}
+  // Round-10: ease into a new pose over ~0.9s instead of snapping targets
+  if(pname!==prevPname){prevPname=pname;poseTrans=0}
+  poseTrans=Math.min(1,poseTrans+dt/.9);
+  const easeK=poseTrans*poseTrans*(3-2*poseTrans);
+  applyPose(r,Math.min(1,dt*(pname==='walk'?11:2.2+5.3*easeK)));
   applyBustMotion(t);
   lieK+=((lying?1:0)-lieK)*Math.min(1,dt*3);body.rotation.x=-PI/2*lieK;
   const em=vrm.expressionManager;
   for(const k in exT)exT[k]=0;
   if(lying){exT.relaxed=.6}else{if(S.mood>70)exT.happy=.3;else if(S.mood<30)exT.sad=.5;else exT.relaxed=.15;if(S.energy<20)exT.relaxed=.5}
   if(emo&&now<emo.until){for(const k in exT)exT[k]*=.2;exT[emo.k]=emo.k==='happy'?.85:.7}
+  else if(!lying){ // Round-10: micro-expression drift, never a frozen face
+   exT.relaxed+=(.05+.05*Math.sin(t*.31+2));
+   if(S.mood>=30&&S.mood<=70)exT.happy+=.07+.05*Math.sin(t*.19+1);
+  }
   for(const k in ex){ex[k]+=(exT[k]-ex[k])*Math.min(1,dt*6);em&&em.setValue(k,ex[k])}
-  blinkT-=dt;if(blinkT<0){blinkV=1;if(blinkT<-.14){blinkT=2+R()*3.5;blinkV=0}}
+  // Round-10: blink with a smooth lid curve, variable interval, ~18% double
+  blinkT-=dt;
+  if(blinkPhase>0){blinkPhase+=dt;const bp=blinkPhase/.24;
+   blinkV=bp>=1?0:Math.sin(Math.PI*bp);
+   if(bp>=1){blinkPhase=0;blinkV=0;
+    if(blinkDouble){blinkDouble=false;blinkT=.16}
+    else blinkT=1.8+R()*3.4+(R()<.15?2.5:0)}
+  }else if(blinkT<0){blinkPhase=.0001;blinkDouble=R()<.18}
   if(em){em.setValue('blink',lying?1:Math.max(blinkV,0)*(1-ex.happy));
    const talking=!bub.think&&bub.shown<bub.text.length;em.setValue('aa',talking?Math.abs(Math.sin(t*17))*.55:(pname==='eat'?Math.max(0,Math.sin(t*2.2-1.4))*.35:0));em.setValue('oh',talking?Math.abs(Math.sin(t*11))*.25:0)}
-  if(vrm.lookAt){if(lying){vrm.lookAt.target=null}else if(!vrm.lookAt.target)vrm.lookAt.target=camera}
+  if(vrm.lookAt){if(lying){vrm.lookAt.target=null}else{
+   // Round-10: eyes track a point drifting around the camera, not the lens
+   const ga=busy?.12:.5;
+   gazeObj.position.set(
+    camera.position.x+Math.sin(t*.43)*ga+Math.sin(t*.17+2)*ga*.7,
+    camera.position.y-.15+Math.sin(t*.31+1)*ga*.45,
+    camera.position.z+Math.cos(t*.37)*ga*.6);
+   vrm.lookAt.target=gazeObj}}
   vrm.update(dt);
   let err=0;
   if(act.stage!=='go'&&(lying||['sit','eat','dangle'].includes(pname))&&act.pl&&act.pl.mode==='hips'){vrm.humanoid.getRawBoneNode('hips').getWorldPosition(w);err=act.pl.hy-w.y}
@@ -2515,7 +2674,7 @@ const pg=$('#pg i'),pgt=$('#pgt');
 })();
 
 if(TEST){window.__x={scene,water,sky,skyGain,renderer,bloom,composer,hemi,sun};window.__g={log:[],hand:()=>{const o={};for(const b of['leftHand','rightHand','leftLowerArm','rightLowerArm','hips']){const p=V();vrm.humanoid.getRawBoneNode(b).getWorldPosition(p);ch.worldToLocal(p);o[b]=p.toArray().map(v=>+v.toFixed(2))}return JSON.stringify(o)},S,PL,A,start,setAct:(k,stage)=>{start(k,{quiet:true});if(PL[A[k].pl]){const p=PL[A[k].pl];ch.position.copy(p.pos);ch.rotation.y=p.h;act.path=[];act.stage='do';act.until=1e9}else{act.path=[];act.stage='do';act.until=1e9}},
- step:(n,dt=1/30)=>{for(let i=0;i<n;i++){clock.getDelta=()=>dt;clock.elapsedTime+=dt;loop()}},cam:(p,tg)=>{camera.position.set(...p);controls.target.set(...tg);controls.update()},get act(){return act},ch,controls,camera,focusXiaoyou,get follow(){return follow},react:(k)=>doReact(k,'happy',99999),speak}}
+ step:(n,dt=1/30)=>{for(let i=0;i<n;i++){clock.getDelta=()=>dt;clock.elapsedTime+=dt;loop()}},cam:(p,tg)=>{camera.position.set(...p);controls.target.set(...tg);controls.update()},get act(){return act},ch,controls,camera,focusXiaoyou,get follow(){return follow},react:(k)=>doReact(k,'happy',99999),speak,get micro(){return micro&&micro.k},clearMicro:()=>{micro=null;microNext=1e9},forceMicro:(k)=>{micro={k,t0:clock.elapsedTime,dur:3};microNext=1e9}}}
 else requestAnimationFrame(loop);
 </script>
 </body>
