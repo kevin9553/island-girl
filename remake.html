@@ -20,6 +20,34 @@
   #status .doing{font-size:13.5px;font-weight:700;margin-top:5px;color:var(--accent)}
   #moodbar{height:6px;border-radius:3px;background:rgba(23,50,59,.14);margin-top:7px;overflow:hidden}
   #moodbar i{display:block;height:100%;width:70%;border-radius:3px;background:linear-gradient(90deg,#ffb35c,#ff7d9c);transition:width .6s}
+  #needs{margin-top:7px;display:grid;gap:3px}
+  .nd{display:grid;grid-template-columns:2.4em 1fr 2em;align-items:center;gap:5px;font-size:11px;font-weight:700}
+  .nd b{display:block;height:5px;border-radius:3px;background:rgba(23,50,59,.14);overflow:hidden}
+  .nd b i{display:block;height:100%;border-radius:3px;transition:width .5s}
+  .nd span:last-child{text-align:right;opacity:.75}
+  #lvl{font-size:11.5px;font-weight:800;color:var(--accent);margin-top:5px}
+  .outfit-card{display:flex;align-items:center;justify-content:space-between;gap:8px;width:100%;text-align:left;border:1px solid var(--glass-line);background:rgba(255,255,255,.45);border-radius:12px;padding:8px 10px;margin:0 0 6px;font:inherit;cursor:pointer;color:var(--ink)}
+  .outfit-card.on{border-color:var(--accent);background:rgba(14,124,134,.14)}
+  .outfit-card strong{display:block;font-size:13.5px}
+  .outfit-card small{display:block;font-size:11px;opacity:.7;margin-top:1px;line-height:1.35}
+  .outfit-sw{display:flex;gap:3px;flex:none}
+  .outfit-sw i{width:14px;height:14px;border-radius:50%;border:1px solid rgba(0,0,0,.18)}
+  #chatPanel{position:fixed;left:8px;right:8px;bottom:max(8px,env(safe-area-inset-bottom));z-index:7;padding:10px 14px;background:rgba(255,252,245,.82);display:none;max-height:42dvh}
+  #chatPanel.open{display:block}
+  @media(min-width:561px){#chatPanel{left:auto;width:min(380px,calc(100vw - 24px));right:max(12px,env(safe-area-inset-right));bottom:max(12px,env(safe-area-inset-bottom))}}
+  #chatPanel h2{margin:0 0 6px;font-size:14px}
+  #log{height:min(19dvh,170px);overflow-y:auto;display:flex;flex-direction:column;gap:5px;padding-right:2px}
+  #log .m{max-width:86%;padding:6px 10px;border-radius:13px;font-size:13.5px;line-height:1.45}
+  #log .me{align-self:flex-end;background:var(--accent);color:#fff}
+  #log .her{align-self:flex-start;background:rgba(255,255,255,.85)}
+  #log .sys{align-self:center;font-size:11.5px;opacity:.65;background:transparent}
+  #chatOpts{display:flex;gap:5px;flex-wrap:wrap;margin:7px 0}
+  #chatOpts button{border:0;font:inherit;font-size:12px;font-weight:800;padding:7px 10px;border-radius:999px;background:rgba(14,124,134,.13);color:var(--ink);cursor:pointer;min-height:34px}
+  #cf{display:flex;gap:6px}
+  #ci{flex:1;min-width:0;border:1px solid var(--glass-line);border-radius:12px;padding:0 12px;font:inherit;font-size:14px;min-height:42px;background:rgba(255,255,255,.8);color:var(--ink)}
+  #cs{border:0;font:inherit;font-weight:800;padding:0 16px;border-radius:12px;background:var(--accent);color:#fff;cursor:pointer;min-height:42px}
+  #bar{overflow-x:auto;scrollbar-width:none}
+  #bar::-webkit-scrollbar{display:none}
   /* top-right time switch */
   #times{position:fixed;right:max(12px,env(safe-area-inset-right));top:max(12px,env(safe-area-inset-top));z-index:5;display:flex;padding:4px;gap:2px}
   #times button{border:0;background:transparent;color:var(--ink);font:inherit;font-size:13.5px;font-weight:700;padding:8px 12px;border-radius:13px;cursor:pointer;min-height:40px}
@@ -66,6 +94,7 @@
     #bodyFoot{bottom:-10px;padding:6px 0 10px;background:linear-gradient(180deg,rgba(255,252,245,0),rgba(255,252,245,.88) 35%)}
     body.editing #bodyBtn{bottom:calc(max(8px,env(safe-area-inset-bottom)) + 40vh + 10px);bottom:calc(max(8px,env(safe-area-inset-bottom)) + 40dvh + 10px);z-index:8}
     body.editing #home{display:none}
+    body.editing #needs,body.editing #lvl{display:none}
     #viewBtns{top:calc(max(12px,env(safe-area-inset-top)) + 108px)}
     #viewBtns button{padding:8px 10px;min-height:40px;font-size:12px}
   }
@@ -87,7 +116,7 @@
   #pg i{display:block;height:100%;width:0;background:var(--accent);border-radius:4px;transition:width .2s}
   @media (max-width:560px){
     #status{min-width:112px;padding:8px 12px}#status .name{font-size:17px}
-    #bar button{font-size:14px;padding:0 11px;min-height:48px}
+    #bar{gap:1px;padding:4px}#bar button{font-size:12px;padding:0 5px;min-height:48px}
     #times button{padding:8px 9px;font-size:13px}
   }
 </style>
@@ -101,12 +130,15 @@
   <div class="sub" id="clock">白天 · 小島</div>
   <div class="doing" id="doing">正在發呆</div>
   <div id="moodbar"><i></i></div>
+  <div id="needs"></div>
+  <div id="lvl">關係：初識</div>
 </div>
 
 <div id="times" class="glass" role="group" aria-label="時間">
   <button data-t="day" class="on">白天</button>
   <button data-t="dusk">黃昏</button>
   <button data-t="night">夜晚</button>
+  <button data-t="auto" class="on">自動</button>
 </div>
 
 <div id="bub"></div>
@@ -151,7 +183,9 @@
     <div class="togRow"><span>耳邊扶桑花</span><button id="tog-flower" class="on" type="button">開</button></div>
   </div>
   <div class="tabPage" id="tab-outfit">
-    <div class="togRow"><span>奶油色外套</span><button id="tog-coat" type="button">關</button></div>
+    <div class="row"><label>21 套造型 <output id="outfitName"></output></label></div>
+    <div id="outfitList"></div>
+    <div class="togRow"><span>外套（穿／脫）</span><button id="tog-coat" type="button">關</button></div>
     <div class="row"><label>外套顏色</label><div class="swatches" id="sw-coat"></div></div>
     <div class="row"><label>短褲顏色</label><div class="swatches" id="sw-shorts"></div></div>
     <div class="togRow"><span>草帽</span><button id="tog-hat" type="button">關</button></div>
@@ -162,11 +196,26 @@
   </div>
 </div>
 
+<div id="chatPanel" class="glass" aria-label="和小悠聊天">
+  <h2>和小悠聊天</h2>
+  <div id="log"></div>
+  <div id="chatOpts">
+    <button type="button" data-q="今天好嗎？">今天好嗎？</button>
+    <button type="button" data-q="想吃什麼？">想吃什麼？</button>
+    <button type="button" data-q="島上哪裡好玩？">島上哪裡好玩？</button>
+    <button type="button" data-q="你喜歡什麼？">你喜歡什麼？</button>
+  </div>
+  <form id="cf"><input id="ci" autocomplete="off" placeholder="說點什麼…" maxlength="120"><button id="cs" type="submit">送出</button></form>
+</div>
+
 <nav id="bar" class="glass">
   <button data-a="wave" type="button">打招呼</button>
   <button data-a="pat" type="button">摸摸頭</button>
+  <button data-a="snack" type="button">送點心</button>
+  <button data-a="flower" type="button">送花</button>
   <button data-a="come" type="button">叫她過來</button>
-  <button data-a="sit" type="button" class="main">坐下休息</button>
+  <button data-a="sit" type="button">坐下休息</button>
+  <button data-a="chat" type="button" class="main">聊天</button>
 </nav>
 
 <div id="load">
@@ -195,6 +244,190 @@ const rand=(a,b)=>a+Math.random()*(b-a);
 const pick=a=>a[Math.floor(Math.random()*a.length)];
 const V=(x=0,y=0,z=0)=>new THREE.Vector3(x,y,z);
 const MOBILE=matchMedia('(pointer:coarse)').matches||innerWidth<700;
+
+/* ---------- save / needs / outfits (ported from the formal game) ----------
+   Separate key from the formal version so the two saves never fight;
+   on first run, inherit day/needs/outfit/chat from the formal save. */
+const SAVE_KEY='island-girl-remake-save1';
+const freshSave=()=>({name:'小悠',day:1,min:8*60,hunger:70,energy:85,mood:60,aff:20,
+  mem:[],chat:[],flowerDay:0,outfit:'sunhat',auto:true});
+let S=freshSave();
+try{
+  let raw=JSON.parse(localStorage.getItem(SAVE_KEY)||'null');
+  if(!raw)raw=JSON.parse(localStorage.getItem('island-girl-v2')||'null');
+  if(raw&&typeof raw.day==='number'){
+    const f=freshSave();
+    for(const k in f)if(raw[k]!==undefined)f[k]=raw[k];
+    S=f;
+  }
+}catch(e){}
+if(!Array.isArray(S.chat))S.chat=[];
+if(!Array.isArray(S.mem))S.mem=[];
+for(const k of['hunger','energy','mood','aff'])S[k]=clamp(+S[k]||0,0,100);
+S.day=Math.max(1,S.day|0);S.min=clamp(+S.min||480,0,1439);
+function saveGame(){try{localStorage.setItem(SAVE_KEY,JSON.stringify(S))}catch(e){}}
+const LV=a=>a<30?'初識':a<60?'熟識':a<85?'好朋友':'最重要的人';
+const NEEDS=[['hunger','飽足','#f2a541'],['energy','精力','#4fb3bf'],['mood','心情','#ff6f91'],['aff','好感','#ff6f59']];
+$('#needs').innerHTML=NEEDS.map(([k,l,c])=>`<div class="nd"><span>${l}</span><b><i id="n-${k}" style="background:${c}"></i></b><span id="v-${k}"></span></div>`).join('');
+function updateNeedsUI(){
+  for(const[k]of NEEDS){const bar=$('#n-'+k),val=$('#v-'+k);
+    if(bar)bar.style.width=S[k].toFixed(0)+'%';
+    if(val)val.textContent=S[k].toFixed(0);}
+  const lvl=$('#lvl');if(lvl)lvl.textContent='關係：'+LV(S.aff);
+  const mf=$('#moodbar i');if(mf)mf.style.width=S.mood.toFixed(0)+'%';
+}
+updateNeedsUI();
+
+const OUTFITS=[
+ {
+  id:'sunhat',
+  name:'溫柔鄰家背心',
+  desc:'白襯衫＋米黃麻花背心＋卡其短褲＋粉色扶桑花',
+  swatches:['#ead9a8','#c9ae83','#f28ba8'],
+  say:'這套溫柔鄰家風最像在小島上慢慢散步了！'
+ },
+ {
+  id:'camisole_only',
+  name:'清爽小背心',
+  desc:'單穿米黃麻花小背心＋卡其短褲，卸下外套與草帽',
+  swatches:['#f7e794','#f5d0ba','#dcc9ab'],
+  say:'只穿小背心好涼快呀！海風吹過來特別舒服。'
+ },
+ {
+  id:'cardigan_bow',
+  name:'藍結針織開襟',
+  desc:'米白麻花開襟外套＋黑蕾絲背心＋丹寧短褲',
+  swatches:['#f7efe0','#33353b','#446287'],
+  say:'換上這件藍蝴蝶結針織外套，海風吹起來剛剛好～'
+ },
+ {
+  id:'sundress',
+  name:'海鹽百褶連身裙',
+  desc:'純白百褶飄逸裙襬＋晴空藍腰帶＋花朵草帽',
+  swatches:['#fffdf7','#39a2b8','#ff8598'],
+  say:'轉個圈看看！百褶裙襬隨海風飄起來好輕盈～'
+ },
+ {
+  id:'swimwear',
+  name:'浪花比基尼泳裝',
+  desc:'珊瑚紅海灘比基尼＋荷葉小短裙＋草帽',
+  swatches:['#ff6f61','#fff5e4','#0e8a94'],
+  say:'換上泳裝了！好想去碼頭踢水或游泳呀～'
+ },
+ {
+  id:'sailor',
+  name:'海風水手服',
+  desc:'海軍藍水手領白上衣＋百褶短裙＋紅領結',
+  swatches:['#1f3a60','#ffffff','#e64c4c'],
+  say:'水手服搭配海島藍天，是不是很有夏天的感覺？'
+ },
+ {
+  id:'yukata',
+  name:'花火祭典浴衣',
+  desc:'緋櫻和風浴衣＋金橘腰封＋珊瑚髮花',
+  swatches:['#f58296','#ffb84d','#fff2e6'],
+  say:'穿上浴衣就讓人期待晚上的營火與星空呢！'
+ },
+ {
+  id:'sunset',
+  name:'晚霞薰衣草裝',
+  desc:'薰衣草紫針織＋奶油白百褶裙＋粉花草帽',
+  swatches:['#9c88cf','#faf5e8','#f2798a'],
+  say:'傍晚穿這套看夕陽跟營火，感覺好浪漫～'
+ },
+ {
+  id:'lagoon',
+  name:'礁湖探險家',
+  desc:'青綠針織背心＋沙米短褲＋橄欖綠斜背包',
+  swatches:['#3c9992','#e6d5b8','#73824c'],
+  say:'背好斜背包，準備去島上各處探險了！'
+ },
+ {
+  id:'strapless_beach',
+  name:'椰風平口小可愛',
+  desc:'珊瑚白平口小可愛＋熱帶淺藍短褲＋草帽',
+  swatches:['#fff7f0','#6ec6db','#eac98b'],
+  say:'平口小可愛超透氣！陽光灑在肩膀上暖洋洋的～'
+ },
+ {
+  id:'maid_cafe',
+  name:'海島女僕圍裙裝',
+  desc:'黑底荷葉邊洋裝＋純白蕾絲圍裙＋雙馬尾髮花',
+  swatches:['#262830','#ffffff','#ff8598'],
+  say:'歡迎回來，旅人！今天想喝椰子汁還是吃芒果點心呢？'
+ },
+ {
+  id:'sporty_tank',
+  name:'晨跑運動背心裝',
+  desc:'薄荷綠緊身運動背心＋深灰活力短褲＋斜背包',
+  swatches:['#48c9b0','#3b424c','#f5d0ba'],
+  say:'換上運動背心了！等一下要不要一起沿著沙灘慢跑？'
+ },
+ {
+  id:'qipao_island',
+  name:'青花瓷短旗袍',
+  desc:'青花藍立領短旗袍＋金邊滾飾＋珊瑚髮花',
+  swatches:['#2d6ea3','#f7fbff','#e6b85c'],
+  say:'這件改良式短旗袍好典雅，轉身時裙襬剛剛好呢～'
+ },
+ {
+  id:'overalls_denim',
+  name:'向日葵丹寧吊帶褲',
+  desc:'鵝黃條紋短袖＋水洗丹寧吊帶短褲＋草帽',
+  swatches:['#ffd452','#4b749f','#eac98b'],
+  say:'穿上吊帶短褲就想去照顧花圃跟採果子了！'
+ },
+ {
+  id:'starlight_gown',
+  name:'星夜露肩小禮服',
+  desc:'深海寶藍露肩百褶洋裝＋銀金腰飾＋髮花',
+  swatches:['#1e3d78','#4f86d9','#ffe082'],
+  say:'晚上的營火跟星空配上這件小禮服，是不是很特別？'
+ },
+ {
+  id:'academy_blazer',
+  name:'海風學院西裝制服',
+  desc:'格紋百褶裙＋深藍學院西裝外套＋酒紅領結',
+  swatches:['#23334d','#8c3b4a','#f7f5f0'],
+  say:'換上學院制服了！今天要不要一起在木屋前上課呢？'
+ },
+ {
+  id:'bunny_resort',
+  name:'海島兔女郎裝',
+  desc:'絲絨黑高腰緊身衣＋兔耳髮箍＋白領結飾',
+  swatches:['#202229','#ffffff','#ff708d'],
+  say:'戴上兔耳髮箍了！是不是和平常的樣子很不一樣？'
+ },
+ {
+  id:'neko_hoodie',
+  name:'貓耳海鹽針織裝',
+  desc:'粉白貓耳針織＋百褶短裙＋鈴鐺蝴蝶結',
+  swatches:['#ffd6e0','#ffffff','#62b6cb'],
+  say:'喵～戴上貓耳之後，連海風吹過來的聲音都聽得更清楚了！'
+ },
+ {
+  id:'tropical_bikini',
+  name:'熱帶扶桑比基尼',
+  desc:'扶桑紅比基尼上衣＋白蕾絲花邊泳褲＋草帽',
+  swatches:['#ff4d6d','#ffffff','#eac98b'],
+  say:'這套扶桑花比基尼超有南國渡假感！好想去沙灘曬太陽～'
+ },
+ {
+  id:'pearl_halter_bikini',
+  name:'珍珠白掛脖比基尼',
+  desc:'純白掛脖綁帶比基尼＋海藍細帶下身＋髮花',
+  swatches:['#fffdf9','#3fa7c4','#ffd166'],
+  say:'純白掛脖比基尼搭配碧藍海水，看起來好清爽呀！'
+ },
+ {
+  id:'cherry_frill_swim',
+  name:'甜櫻荷葉邊泳裝',
+  desc:'櫻花粉荷葉邊比基尼＋薄紗小裙襬＋草帽',
+  swatches:['#ff8fab','#ffe5ec','#eac98b'],
+  say:'荷葉邊泳裝隨海風輕輕飄動，轉圈圈的時候好可愛！'
+ }
+];
+
 
 /* ---------- renderer / scene / camera ---------- */
 const canvas=$('#c');
@@ -1589,14 +1822,23 @@ function applyTime(s){
   windowMat.emissiveIntensity=s.window;
   renderer.toneMappingExposure=s.exposure;
 }
+const timeNameForHour=h=>h>=6.5&&h<16.5?'day':h>=16.5&&h<19.5?'dusk':'night';
+function updateClockUI(){
+  const h=Math.floor(S.min/60),m=Math.floor(S.min%60);
+  $('#clock').textContent=`第 ${S.day} 天 · ${String(h).padStart(2,'0')}:${String(m).padStart(2,'0')} · ${TIMES[timeName].label.split(' · ')[0]}`;
+  document.querySelectorAll('#times button').forEach(b=>
+    b.classList.toggle('on',S.auto?b.dataset.t==='auto':b.dataset.t===timeName));
+}
 function setTime(name,instant=false){
+  if(name==='auto'){S.auto=true;name=timeNameForHour(S.min/60)}
+  else if(!instant){S.auto=false;S.min={day:9*60,dusk:17.5*60,night:21*60}[name]}
   timeName=name;timeTgt=timeState(TIMES[name]);
   if(instant)timeCur=timeState(TIMES[name]);
-  $('#clock').textContent=TIMES[name].label;
-  document.querySelectorAll('#times button').forEach(b=>b.classList.toggle('on',b.dataset.t===name));
+  updateClockUI();saveGame();
 }
 document.querySelectorAll('#times button').forEach(b=>b.addEventListener('click',()=>setTime(b.dataset.t)));
-applyTime(timeCur);
+timeName=timeNameForHour(S.min/60);timeCur=timeState(TIMES[timeName]);timeTgt=timeState(TIMES[timeName]);
+applyTime(timeCur);updateClockUI();
 
 /* ---------- 小悠: load VRM + verified load-time treatments ---------- */
 const girl=new THREE.Group();          // position / heading on the island
@@ -1662,7 +1904,7 @@ function enhanceTex(tex,mode){ // round-4 "eaten texture" fix, ported
   }catch(e){return tex}
 }
 
-const editMats={hair:[],iris:[],lip:[],coat:[],shorts:[]};
+const editMats={hair:[],iris:[],lip:[],coat:[],shorts:[],shoes:[],cloth:[]};
 const editObjs={coat:[],hat:[],flower:null,hairRibbons:[]};
 function treatMaterials(v){
   v.scene.traverse(o=>{
@@ -1688,6 +1930,12 @@ function treatMaterials(v){
       if(/FaceMouth/i.test(n))editMats.lip.push(m);
       if(isCoat)editMats.coat.push(m);
       if(/Bottoms_/i.test(n)&&/CLOTH/i.test(n))editMats.shorts.push(m);
+      if(/Shoes_/i.test(n)&&/CLOTH/i.test(n))editMats.shoes.push(m);
+      else if(/CLOTH/i.test(n)&&!isCoat&&!/Bottoms_/i.test(n))editMats.cloth.push(m);
+      if(/CLOTH/i.test(n)){ // outfit tints multiply the model's own colours
+        if(m.color&&!m.userData._baseColor)m.userData._baseColor=m.color.clone();
+        if(m.shadeColorFactor&&!m.userData._baseShade)m.userData._baseShade=m.shadeColorFactor.clone();
+      }
       if(/Hair_00_HAIR/i.test(n)){editMats.hair.push(m);
         const t=enhanceTex(m.map,'hair');m.map=t;m.shadeMultiplyTexture=t;
         if(m.matcapFactor)m.matcapFactor.multiplyScalar(1.5); // glossy black hair band
@@ -2148,9 +2396,8 @@ function applyStyle(){
   }
   tint(editMats.iris,SWATCHES.eye[bodyP.eye][2]);
   tint(editMats.lip,SWATCHES.lip[bodyP.lip][2]);
-  tint(editMats.coat,SWATCHES.coat[bodyP.coat][2]);
-  tint(editMats.shorts,SWATCHES.shorts[bodyP.shorts][2]);
-  if(editObjs.flower)editObjs.flower.visible=!!bodyP.flower;
+  applyOutfitTint(); // coat/shorts tint = outfit colour x editor swatch
+  if(editObjs.flower)editObjs.flower.visible=!!bodyP.flower&&!bodyP.hatOn;
   for(const o of editObjs.coat)o.visible=!!bodyP.coatOn;
   for(const o of editObjs.hat)o.visible=!!bodyP.hatOn;
   for(const k in SWATCHES){
@@ -2199,6 +2446,80 @@ $('#bodyApply').addEventListener('click',()=>{
   setEditorOpen(false);
   speak('這樣好看嗎？');
 });
+
+/* ---------- 21 outfits (formal wardrobe, VRM tint mapping) ----------
+   The VRM has one outfit geometry (cardigan / camisole / shorts), so the
+   formal game distinguishes its 21 styles by tinting top/bottoms/shoes
+   plus straw-hat and hibiscus logic; same mapping ported here. Editor
+   coat/shorts swatches multiply on top, coat/hat/flower toggles still win. */
+const OUTFIT_TINTS={
+  sunhat:[0xffffff,0xffffff,0xffffff,false],
+  camisole_only:[0xfff0a8,0xe6d2a6,0xffffff,false],
+  cardigan_bow:[0xf6ecdc,0x6f90c4,0xffffff,false],
+  sundress:[0xeaf8ff,0x8fd3e3,0xffffff,true],
+  swimwear:[0xff8f7e,0xff7a6a,0xfff1e0,true],
+  sailor:[0xdde7ff,0x2f4c80,0x8c8c96,false],
+  yukata:[0xffc4d8,0xd8628c,0xfff0f4,false],
+  sunset:[0xdccbff,0x9a7ed8,0xf3e9ff,false],
+  lagoon:[0xbdeee5,0x3f9e94,0x9a7a58,true],
+  strapless_beach:[0xfff2e6,0x7cd4e8,0xffffff,true],
+  maid_cafe:[0x424654,0x262830,0xffffff,false],
+  sporty_tank:[0x7ae5d0,0x49525e,0xffffff,false],
+  qipao_island:[0x5ca0d3,0x2d6ea3,0xffe8a3,false],
+  overalls_denim:[0xffe07d,0x5882b0,0x9a7a58,true],
+  starlight_gown:[0x4674c4,0x1e3d78,0xffe082,false],
+  academy_blazer:[0x364d73,0x586982,0x7a5230,false],
+  bunny_resort:[0x343742,0x202229,0xff8da3,false],
+  neko_hoodie:[0xffe0e8,0x74c6db,0xffffff,false],
+  tropical_bikini:[0xff6b88,0xffffff,0xfff1e0,true],
+  pearl_halter_bikini:[0xfffdf9,0x52b8d4,0xffffff,false],
+  cherry_frill_swim:[0xff9eb8,0xffe5ec,0xffffff,true]
+ };;
+function applyOutfitTint(){
+  const p=OUTFIT_TINTS[S.outfit]||OUTFIT_TINTS.sunhat,tmp=new THREE.Color();
+  const paint=(mats,hex,sw)=>{
+    for(const m of mats){
+      if(m.color&&m.userData._baseColor){
+        m.color.copy(m.userData._baseColor).multiply(tmp.setHex(hex));
+        if(sw)m.color.multiply(tmp.setRGB(sw[0],sw[1],sw[2]));
+      }
+      if(m.shadeColorFactor&&m.userData._baseShade){
+        m.shadeColorFactor.copy(m.userData._baseShade).multiply(tmp.setHex(hex));
+        if(sw)m.shadeColorFactor.multiply(tmp.setRGB(sw[0],sw[1],sw[2]));
+      }
+    }
+  };
+  paint(editMats.coat,p[0],SWATCHES.coat[bodyP.coat][2]);
+  paint(editMats.cloth,p[0],null);
+  paint(editMats.shorts,p[1],SWATCHES.shorts[bodyP.shorts][2]);
+  paint(editMats.shoes,p[2],null);
+}
+function syncOutfitUI(){
+  document.querySelectorAll('#outfitList .outfit-card').forEach(b=>
+    b.classList.toggle('on',b.dataset.o===S.outfit));
+  const info=OUTFITS.find(o=>o.id===S.outfit)||OUTFITS[0];
+  const el=$('#outfitName');if(el)el.textContent=info.name;
+  const card=document.querySelector('#outfitList .outfit-card.on');
+  if(card&&$('#bodyPanel').classList.contains('open'))card.scrollIntoView({block:'nearest'});
+}
+function setOutfit(id,quiet=false){
+  const info=OUTFITS.find(o=>o.id===id)||OUTFITS[0];
+  S.outfit=info.id;
+  const p=OUTFIT_TINTS[info.id]||OUTFIT_TINTS.sunhat;
+  bodyP.coatOn=info.id==='camisole_only'?0:1; // formal: coat worn unless camisole-only
+  bodyP.hatOn=p[3]?1:0;                       // straw hat per outfit
+  bodyP.flower=p[3]?0:1;                      // hibiscus only without the hat
+  saveBody();saveGame();applyStyle();syncOutfitUI();
+  if(!quiet&&vrm){speak(info.say);doReact('wave',2.2)}
+}
+$('#outfitList').innerHTML=OUTFITS.map(o=>`
+  <button type="button" class="outfit-card" data-o="${o.id}">
+    <span><strong>${o.name}</strong><small>${o.desc}</small></span>
+    <span class="outfit-sw">${o.swatches.map(c=>`<i style="background:${c}"></i>`).join('')}</span>
+  </button>`).join('');
+document.querySelectorAll('#outfitList .outfit-card').forEach(b=>
+  b.addEventListener('click',()=>setOutfit(b.dataset.o)));
+syncOutfitUI();
 syncBodyUI();applyStyle();
 
 async function loadGirl(onp){
@@ -2209,7 +2530,7 @@ async function loadGirl(onp){
   VRMUtils.removeUnnecessaryVertices(gltf.scene);
   if(VRMUtils.combineSkeletons)VRMUtils.combineSkeletons(gltf.scene);
   VRMUtils.rotateVRM0(v);
-  treatMaterials(v);buildHair(v);applyProportions(v);setupBust(v);applyStyle();
+  treatMaterials(v);buildHair(v);applyProportions(v);setupBust(v);setOutfit(S.outfit,true);
   body.add(v.scene);v.update(0);
   const w=V();
   v.humanoid.getRawBoneNode('hips').getWorldPosition(w);hipsRest=w.y;
@@ -2369,7 +2690,7 @@ const LINES={
   come:['來了來了～','等我一下喔。'],
   ground:['好，去那裡！','那邊有什麼呢？']
 };
-let state='idle',stateUntil=6,path=[],walkPh=0,react=null,mood=72;
+let state='idle',stateUntil=6,path=[],walkPh=0,react=null;
 let settle=null; // {pos,ry,then}
 const doingEl=$('#doing');
 function setDoing(s){doingEl.textContent=s}
@@ -2400,6 +2721,8 @@ function startSit(){
   setDoing('正要去長椅');speak(pick(LINES.sit));
 }
 function chooseNext(){
+  if(S.hunger<28&&Math.random()<.6){startIdle(rand(4,7));speak('肚子好餓……想吃點心。');return}
+  if(S.energy<25&&Math.random()<.6){startSit();speak('有點累了，坐一下休息。');return}
   const roll=Math.random();
   if(roll<.34){goTo(randomSpot());setDoing('在島上散步');if(Math.random()<.5)speak(pick(LINES.walk))}
   else if(roll<.52)startSit();
@@ -2408,7 +2731,7 @@ function chooseNext(){
 }
 function doReact(kind,dur=2.2){
   react={k:kind,until:elapsed+dur};
-  mood=clamp(mood+4,0,100);
+  S.mood=clamp(S.mood+4,0,100);
 }
 
 /* ---------- speech bubble + hearts ---------- */
@@ -2484,8 +2807,26 @@ canvas.addEventListener('pointerup',e=>{
     goTo(V(hit.x,0,hit.z));setDoing('正要走過去');speak(pick(LINES.ground));
   }
 });
+const cool={};
+function cd(k,s){const n=performance.now();if(cool[k]&&n<cool[k])return false;cool[k]=n+s*1000;return true}
 function patGirl(){
-  doReact('pat',2.4);spawnHearts(6);speak(pick(LINES.pat));
+  if(!cd('pat',20)){S.mood=clamp(S.mood-2,0,100);speak('頭髮要亂掉了啦！');doReact('pat',1.6);saveGame();updateNeedsUI();return}
+  if(S.aff<30){S.aff=clamp(S.aff+1,0,100);S.mood=clamp(S.mood+1,0,100);speak('欸、突然摸頭？')}
+  else{S.aff=clamp(S.aff+2,0,100);S.mood=clamp(S.mood+5,0,100);speak(pick(LINES.pat))}
+  doReact('pat',2.4);spawnHearts(6);saveGame();updateNeedsUI();
+}
+function giveSnack(){
+  if(S.hunger>88){speak('現在吃不下了……晚點吧。');return}
+  S.hunger=clamp(S.hunger+22,0,100);S.mood=clamp(S.mood+4,0,100);
+  if(cd('snack',40))S.aff=clamp(S.aff+2,0,100);
+  speak(pick(['是點心！謝謝你～','好甜！你怎麼知道我喜歡這個？']));
+  doReact('wave',2.2);spawnHearts(4);saveGame();updateNeedsUI();
+}
+function giveFlower(){
+  if(S.flowerDay!==S.day){S.flowerDay=S.day;S.mood=clamp(S.mood+10,0,100);S.aff=clamp(S.aff+4,0,100);
+    speak('好漂亮的花……我會好好放在屋裡。');spawnHearts(7)}
+  else{S.mood=clamp(S.mood+2,0,100);speak('又一朵？你真的很喜歡送花耶。')}
+  doReact('pat',2.2);saveGame();updateNeedsUI();
 }
 function faceCamera(dt,rate=5){
   const dx=camera.position.x-girl.position.x,dz=camera.position.z-girl.position.z;
@@ -2496,8 +2837,18 @@ function faceCamera(dt,rate=5){
 document.querySelectorAll('#bar button').forEach(b=>b.addEventListener('click',()=>{
   if(!vrm)return;
   const a=b.dataset.a;
-  if(a==='wave'){doReact('wave',2.4);speak(pick(LINES.wave));if(state!=='sit')startIdle(3)}
+  if(a==='wave'){if(cd('wave',25)){S.aff=clamp(S.aff+1,0,100);S.mood=clamp(S.mood+2,0,100);saveGame();updateNeedsUI()}
+    doReact('wave',2.4);
+    speak({初識:'你好呀，旅人。',熟識:'嗨！今天也來了～',好朋友:'你來啦！我剛好在想你呢。',最重要的人:'等你好久了！'}[LV(S.aff)]);
+    if(state!=='sit')startIdle(3)}
   else if(a==='pat')patGirl();
+  else if(a==='snack')giveSnack();
+  else if(a==='flower')giveFlower();
+  else if(a==='chat'){const p=$('#chatPanel');p.classList.toggle('open');
+    if(p.classList.contains('open')){renderLog();
+      if(!$('#bodyPanel').classList.contains('open'))frameGirlForEditor(); // keep her above the sheet
+      setTimeout(()=>$('#ci').focus(),60)}
+    else if(!$('#bodyPanel').classList.contains('open'))restoreEditorCamera()}
   else if(a==='come'){
     const c=camera.position.clone().setY(0);
     const dir=c.clone().sub(girl.position).setY(0);
@@ -2512,16 +2863,116 @@ document.querySelectorAll('#bar button').forEach(b=>b.addEventListener('click',(
   }
 }));
 
+
+/* ---------- chat (ported from the formal game) ----------
+   Quick options + free text. Uses window.claude AI when the host provides
+   it (same as formal); on GitHub Pages it falls back to built-in lines
+   that still react to needs/affection. History + memory persist in S. */
+function logMsg(who,text){
+  const d=document.createElement('div');d.className='m '+who;d.textContent=text;
+  $('#log').appendChild(d);$('#log').scrollTop=1e9;
+}
+function renderLog(){
+  $('#log').innerHTML='';
+  logMsg('sys','她會依照現在的狀態、心情和你們的關係回應。');
+  for(const c of S.chat.slice(-30))logMsg(c.r==='me'?'me':'her',c.t);
+}
+renderLog();
+const aiP=(window.claude&&window.claude.use)?window.claude.use('sample').catch(()=>null):Promise.resolve(null);
+let aiOff=false;
+const waitMs=ms=>new Promise(r=>setTimeout(()=>r('pending'),ms));
+function chatFallback(t){
+  if(/你好|嗨|哈囉|hi|hello/i.test(t))return{reply:S.aff<30?'你好……你是從海那邊來的嗎？':'嗨嗨！今天過得好嗎？',emotion:'happy'};
+  if(/今天好嗎|好嗎|怎麼樣/.test(t))return{reply:S.hunger<40?'肚子有點餓，其他都很好喔。':S.energy<40?'有一點睏，不過看到你就開心。':'很好呀！海風涼涼的，心情也很好。',emotion:'happy'};
+  if(/名字|叫什麼/.test(t))return{reply:`我叫${S.name}，請多指教。`,emotion:'happy'};
+  if(/餓|吃|點心|想吃/.test(t))return{reply:S.hunger<45?'說到吃的……我肚子正在叫呢。想吃甜甜的點心。':'我剛吃過，現在很飽喔。',emotion:'relaxed'};
+  if(/累|睏|睡/.test(t))return{reply:S.energy<40?'有一點睏了……呼啊。':'我精神很好！',emotion:'relaxed'};
+  if(/哪裡|好玩|去哪|島上/.test(t))return{reply:'碼頭看海、菜園看番茄、花園聞花香，山坡上還看得到整座島喔！',emotion:'happy'};
+  if(/喜歡什麼|喜歡/.test(t))return{reply:'喜歡花、海、點心，還有你來陪我說話的時候。',emotion:'happy'};
+  if(/花/.test(t))return{reply:'花園的花開得正好，扶桑花是我最喜歡的。',emotion:'happy'};
+  if(/海|游泳|碼頭/.test(t))return{reply:'碼頭那邊海好藍，風吹起來好舒服，我們去看看嘛。',emotion:'happy'};
+  if(/衣服|造型|穿/.test(t)){const o=OUTFITS.find(x=>x.id===S.outfit)||OUTFITS[0];
+    return{reply:`我現在穿的是「${o.name}」，好看嗎？編輯裡可以換喔。`,emotion:'happy'}}
+  return{reply:pick(S.mood>60?['嘿嘿，跟你聊天很開心。','真的嗎？再多說一點！','小島今天也很漂亮呢。']:['嗯……我在聽。','是這樣啊。','今天有點安靜呢。']),emotion:S.mood>60?'happy':'relaxed'};
+}
+async function sendChat(text){
+  text=String(text||'').trim();if(!text)return;
+  S.chat.push({r:'me',t:text});logMsg('me',text);
+  if(state!=='sit'&&state!=='settling')startIdle(9);
+  $('#cs').disabled=true;
+  const st=document.createElement('div');st.className='m sys';
+  st.textContent=`${S.name}正在想要怎麼回答…`;$('#log').appendChild(st);$('#log').scrollTop=1e9;
+  let out=null;
+  const ai=aiOff?null:await Promise.race([aiP,waitMs(4000)]);
+  if(ai&&ai!=='pending'){
+    const h=Math.floor(S.min/60),m=Math.floor(S.min%60);
+    const oName=(OUTFITS.find(o=>o.id===S.outfit)||OUTFITS[0]).name;
+    const prompt=`你在扮演一款 3D 小島生活遊戲裡的角色「${S.name}」。設定：19 歲女生，獨自住在南方小島的木屋，開朗、好奇、有點迷糊，喜歡花、海和點心。玩家是來島上的旅人，你們正在慢慢熟悉。
+規則：用繁體中文口語回覆，1 到 3 句，最多 70 字，不用表情符號。語氣隨好感度與狀態改變（餓了會提到肚子餓、累了會打哈欠）。內容保持溫馨健康，不談成人或露骨的事；玩家越界時害羞但堅定地轉移話題，並把好感變化設為負數。
+只輸出一個 JSON 物件，不要任何其他文字：{"reply":"台詞","emotion":"happy|sad|angry|surprised|relaxed|neutral","affection":-3到3的整數,"action":"none|wave|pat","remember":"值得長期記住的玩家資訊，沒有就空字串"}
+
+現在狀態：第${S.day}天 ${h}:${String(m).padStart(2,'0')}，你穿著「${oName}」，正在${doingEl.textContent}。
+飽足 ${S.hunger.toFixed(0)}、精力 ${S.energy.toFixed(0)}、心情 ${S.mood.toFixed(0)}（滿分 100）。好感 ${S.aff.toFixed(0)}（${LV(S.aff)}）。
+你記得的事：${S.mem.length?S.mem.join('；'):'（還沒有）'}
+最近的對話：
+${S.chat.slice(-11,-1).map(c=>(c.r==='me'?'玩家：':'你：')+c.t).join('\n')||'（第一次聊天）'}
+玩家剛說：「${text}」`;
+    try{
+      const r=await ai(prompt,{modelTier:'quick',cache:false});
+      const tx=r.text||'';const j=JSON.parse(tx.slice(tx.indexOf('{'),tx.lastIndexOf('}')+1));
+      if(j&&j.reply)out=j;
+    }catch(e){
+      if(e&&e.code==='not_granted'){aiOff=true;logMsg('sys','AI 對話沒有開啟，先用內建台詞陪你聊。')}
+      else if(e&&e.code==='rate_limited')logMsg('sys','她好像有點恍神……過一會兒再試試。');
+    }
+  }
+  st.remove();
+  if(!out)out=chatFallback(text);
+  const rep=String(out.reply).slice(0,140);
+  S.chat.push({r:'her',t:rep});if(S.chat.length>60)S.chat=S.chat.slice(-60);
+  logMsg('her',rep);speak(rep);
+  const da=clamp(Math.round(+out.affection||0),-3,3)+(cd('chatAff',20)?1:0);
+  S.aff=clamp(S.aff+da,0,100);
+  if(out.remember&&typeof out.remember==='string'&&out.remember.length<60){
+    S.mem.push(out.remember);if(S.mem.length>12)S.mem.shift();
+  }
+  doReact(out.action==='pat'?'pat':'wave',2.4);
+  if(out.emotion==='happy')spawnHearts(3);
+  $('#cs').disabled=false;saveGame();updateNeedsUI();
+}
+$('#cf').addEventListener('submit',e=>{
+  e.preventDefault();const v=$('#ci').value.trim();
+  if(!v||$('#cs').disabled)return;$('#ci').value='';sendChat(v);
+});
+document.querySelectorAll('#chatOpts button').forEach(b=>
+  b.addEventListener('click',()=>{if(!$('#cs').disabled)sendChat(b.dataset.q)}));
+
 /* ---------- main loop ---------- */
 const clock=new THREE.Clock();
 let elapsed=0,frame=0,stepDt=null,prevPose='',poseTrans=1;
 let blinkT=2,blinkPhase=0,blinkV=0,blinkDouble=false;
 const ex={happy:0,relaxed:.18},_w=V(),_w2=V(),_camLocal=V();
-const moodFill=$('#moodbar i');
 
+
+let saveT=0;
 function tick(dt){
   elapsed+=dt;frame++;
   const t=elapsed;
+  /* game clock: one day ~8 real minutes (formal speed). Manual time
+     buttons pause the clock at that phase; 自動 resumes it. */
+  if(S.auto){
+    const gm=dt*3;S.min+=gm;
+    if(S.min>=1440){S.min-=1440;S.day++}
+    const sitting=state==='sit'||state==='settling';
+    S.hunger=clamp(S.hunger-.075*gm,0,100);
+    S.energy=clamp(S.energy-(sitting?.02:.055)*gm,0,100);
+    const tgt=50+(S.hunger-50)*.35+(S.energy-50)*.3+(S.aff-30)*.1;
+    S.mood=clamp(S.mood+(tgt-S.mood)*.004*gm,0,100);
+    const want=timeNameForHour(S.min/60);
+    if(want!==timeName){timeName=want;timeTgt=timeState(TIMES[want])}
+    if(frame%20===0)updateClockUI();
+    saveT+=dt;if(saveT>5){saveT=0;saveGame()}
+  }
   // time-of-day blend
   const k=1-Math.exp(-dt*1.6);
   timeCur.sunPos.lerp(timeTgt.sunPos,k);
@@ -2696,8 +3147,7 @@ function tick(dt){
     controls.target.add(_w2);camera.position.add(_w2);
   }
   prevHips=(prevHips||V()).copy(_w);
-  mood=clamp(mood+(68-mood)*dt*.01,0,100);
-  if(frame%20===0)moodFill.style.width=mood.toFixed(0)+'%';
+  if(frame%20===0)updateNeedsUI();
 
   if(camAnim){
     const kk=Math.min(1,(performance.now()-camAnim.t0)/camAnim.dur),e=1-Math.pow(1-kk,3);
@@ -2732,7 +3182,7 @@ function loop(){
   bar.style.width='100%';
   const load=$('#load');load.style.opacity=0;
   setTimeout(()=>load.remove(),650);
-  startIdle(7);speak('你來啦！這是重制的小島喔。');
+  startIdle(7);speak(S.day>1?`你來啦！今天是第 ${S.day} 天喔。`:'你來啦！這是重制的小島喔。');updateNeedsUI();updateClockUI();
   const hint=$('#hint');hint.style.opacity=1;
   setTimeout(()=>hint.style.opacity=0,5200);
   focusGirl();
@@ -2742,7 +3192,7 @@ function loop(){
 window.__remake={
   get ready(){return !!vrm},get state(){return state},get bust(){return bustScale},setBust:(v)=>applyBust(v),girl,camera,controls,
   get body(){return{...bodyP}},setBody:(o)=>{Object.assign(bodyP,o);saveBody();applyBodyParams();syncBodyUI();applyStyle()},
-  setTime:(n)=>setTime(n,true),groundYAt,walkable,goTo:(x,z)=>goTo(V(x,0,z)),
+  setTime:(n)=>setTime(n,true),groundYAt,walkable,get save(){return JSON.parse(JSON.stringify(S))},outfitCount:OUTFITS.length,setOutfit:(id)=>setOutfit(id,true),sendChat,saveGame,goTo:(x,z)=>goTo(V(x,0,z)),
   setState:(s)=>{micro=null;microNext=1e9;react=null;
     if(s==='sit'){girl.position.copy(BENCH_POS);girl.rotation.y=BENCH.ry;state='sit';stateUntil=1e9}
     else if(s==='idle'){state='idle';stateUntil=1e9}
