@@ -30,10 +30,37 @@
   #bar button:active{background:rgba(14,124,134,.16)}
   #bar button.main{background:var(--accent);color:var(--accent-ink)}
   #home{position:fixed;right:max(12px,env(safe-area-inset-right));bottom:calc(max(12px,env(safe-area-inset-bottom)) + 78px);z-index:5;border:0;font:inherit;font-size:14px;font-weight:800;color:var(--accent-ink);background:rgba(14,124,134,.92);padding:0 18px;min-height:48px;border-radius:24px;box-shadow:var(--shadow);cursor:pointer}
-  #bust{position:fixed;left:max(12px,env(safe-area-inset-left));bottom:calc(max(12px,env(safe-area-inset-bottom)) + 78px);z-index:5;padding:9px 14px 11px;width:196px}
-  #bust label{display:flex;justify-content:space-between;font-size:13px;font-weight:800;margin-bottom:5px}
-  #bust label output{color:var(--accent)}
-  #bust input{width:100%;accent-color:var(--accent);height:28px;margin:0;cursor:pointer}
+  #bodyBtn{position:fixed;left:max(12px,env(safe-area-inset-left));bottom:calc(max(12px,env(safe-area-inset-bottom)) + 78px);z-index:6;border:0;font:inherit;font-size:14px;font-weight:800;color:var(--ink);padding:0 18px;min-height:48px;border-radius:24px;cursor:pointer}
+  #bodyBtn.on{background:var(--accent);color:var(--accent-ink)}
+  #bodyPanel{position:fixed;right:max(12px,env(safe-area-inset-right));top:calc(max(12px,env(safe-area-inset-top)) + 58px);z-index:6;padding:12px 16px 12px;width:min(280px,calc(100vw - 24px));max-height:min(72vh,560px);overflow-y:auto;display:none}
+  #bodyPanel.open{display:block}
+  #bodyPanel h2{margin:0 0 8px;font-size:15px;letter-spacing:.06em}
+  #bodyTabs{display:flex;gap:2px;background:rgba(23,50,59,.08);border-radius:12px;padding:3px;margin-bottom:8px}
+  #bodyTabs button{flex:1;border:0;background:transparent;color:var(--ink);font:inherit;font-size:13px;font-weight:800;padding:8px 2px;border-radius:9px;cursor:pointer;min-height:38px}
+  #bodyTabs button.on{background:var(--accent);color:var(--accent-ink)}
+  .tabPage{display:none}.tabPage.on{display:block}
+  .swatches{display:flex;gap:8px;flex-wrap:wrap;margin:6px 0 10px}
+  .swatches button{width:38px;height:38px;border-radius:50%;border:2px solid rgba(23,50,59,.18);cursor:pointer;padding:0}
+  .swatches button.on{border-color:var(--accent);box-shadow:0 0 0 2px var(--accent)}
+  .togRow{display:flex;justify-content:space-between;align-items:center;font-size:13px;font-weight:800;margin:10px 0}
+  .togRow button{border:0;font:inherit;font-size:13px;font-weight:800;padding:8px 16px;min-height:40px;border-radius:999px;background:rgba(23,50,59,.10);color:var(--ink);cursor:pointer}
+  .togRow button.on{background:var(--accent);color:var(--accent-ink)}
+  #viewBtns{position:fixed;left:max(12px,env(safe-area-inset-left));top:calc(max(12px,env(safe-area-inset-top)) + 118px);z-index:6;display:none;flex-direction:column;gap:6px}
+  #viewBtns.open{display:flex}
+  #viewBtns button{border:0;font:inherit;font-size:13px;font-weight:800;color:var(--ink);padding:10px 14px;min-height:44px;border-radius:13px;cursor:pointer;text-align:left}
+  #viewBtns button.on{background:var(--accent);color:var(--accent-ink)}
+  #bodyFoot{display:flex;gap:8px;margin-top:10px;position:sticky;bottom:-12px;padding:8px 0 12px;background:linear-gradient(180deg,rgba(255,252,245,0),rgba(255,252,245,.95) 35%)}
+  #bodyApply{flex:1.4;border:0;font:inherit;font-size:13.5px;font-weight:800;color:var(--accent-ink);background:var(--accent);min-height:44px;border-radius:12px;cursor:pointer}
+  @media (max-width:560px){
+    #bodyPanel{left:12px;right:12px;top:auto;bottom:calc(max(12px,env(safe-area-inset-bottom)) + 134px);width:auto;max-height:52vh}
+    #viewBtns{top:calc(max(12px,env(safe-area-inset-top)) + 108px)}
+  }
+  #bodyPanel .row{margin:3px 0}
+  #bodyPanel label{display:flex;justify-content:space-between;font-size:13px;font-weight:800}
+  #bodyPanel label output{color:var(--accent)}
+  #bodyPanel input{width:100%;accent-color:var(--accent);height:27px;margin:0;cursor:pointer}
+  #bodyPanel .cup{display:flex;justify-content:space-between;font-size:10.5px;opacity:.55;margin-top:-4px;padding:0 2px}
+  #bodyReset{flex:1;border:0;font:inherit;font-size:13.5px;font-weight:800;color:var(--ink);background:rgba(14,124,134,.14);min-height:44px;border-radius:12px;cursor:pointer}
   /* speech bubble */
   #bub{position:fixed;left:0;top:0;z-index:4;max-width:min(250px,68vw);padding:9px 13px;border-radius:15px;background:#fffdf7;color:#1d2a30;font-size:15px;line-height:1.45;box-shadow:0 6px 20px rgba(10,40,50,.22);transform:translate(-50%,-100%);pointer-events:none;opacity:0;transition:opacity .25s}
   #bub.th{font-style:italic;opacity:0}
@@ -72,9 +99,53 @@
 <div id="hint" class="glass">單指旋轉 · 雙指縮放 · 點地面叫她過去 · 點小悠摸摸頭</div>
 <button id="home" type="button">◎ 回到小悠</button>
 
-<div id="bust" class="glass">
-  <label for="bustRange">胸部大小 <output id="bustVal">160%</output></label>
-  <input id="bustRange" type="range" min="60" max="200" step="5" value="160">
+<button id="bodyBtn" class="glass" type="button" aria-expanded="false">編輯</button>
+<div id="viewBtns">
+  <button data-view="front" type="button">正面 / FRONT</button>
+  <button data-view="side" type="button">側面 / SIDE</button>
+  <button data-view="back" type="button">背面 / BACK</button>
+</div>
+<div id="bodyPanel" class="glass" aria-label="角色編輯">
+  <h2>角色編輯</h2>
+  <div id="bodyTabs" role="tablist">
+    <button data-tab="body" class="on" type="button">體型</button>
+    <button data-tab="face" type="button">面部</button>
+    <button data-tab="hair" type="button">髮型</button>
+    <button data-tab="outfit" type="button">服裝</button>
+  </div>
+  <div class="tabPage on" id="tab-body">
+    <div class="row"><label for="bp-bust">胸部大小 <output id="bv-bust">C · 110%</output></label>
+      <input id="bp-bust" type="range" min="60" max="200" step="5" value="110">
+      <div class="cup"><span>A</span><span>B</span><span>C</span><span>D</span><span>E</span><span>F</span></div></div>
+    <div class="row"><label for="bp-height">身高 <output id="bv-height">50%</output></label>
+      <input id="bp-height" type="range" min="35" max="65" step="1" value="50"></div>
+    <div class="row"><label for="bp-waist">腰圍 <output id="bv-waist">50%</output></label>
+      <input id="bp-waist" type="range" min="35" max="65" step="1" value="50"></div>
+    <div class="row"><label for="bp-hip">臀部 <output id="bv-hip">50%</output></label>
+      <input id="bp-hip" type="range" min="35" max="65" step="1" value="50"></div>
+    <div class="row"><label for="bp-leg">腿長 <output id="bv-leg">50%</output></label>
+      <input id="bp-leg" type="range" min="35" max="65" step="1" value="50"></div>
+    <div class="row"><label for="bp-head">頭部比例 <output id="bv-head">50%</output></label>
+      <input id="bp-head" type="range" min="35" max="65" step="1" value="50"></div>
+  </div>
+  <div class="tabPage" id="tab-face">
+    <div class="row"><label>眼睛顏色</label><div class="swatches" id="sw-eye"></div></div>
+    <div class="row"><label>唇色</label><div class="swatches" id="sw-lip"></div></div>
+  </div>
+  <div class="tabPage" id="tab-hair">
+    <div class="row"><label>髮色</label><div class="swatches" id="sw-hair"></div></div>
+    <div class="togRow"><span>耳邊扶桑花</span><button id="tog-flower" class="on" type="button">開</button></div>
+  </div>
+  <div class="tabPage" id="tab-outfit">
+    <div class="togRow"><span>奶油色外套</span><button id="tog-coat" type="button">關</button></div>
+    <div class="row"><label>外套顏色</label><div class="swatches" id="sw-coat"></div></div>
+    <div class="row"><label>短褲顏色</label><div class="swatches" id="sw-shorts"></div></div>
+    <div class="togRow"><span>草帽</span><button id="tog-hat" type="button">關</button></div>
+  </div>
+  <div id="bodyFoot">
+    <button id="bodyReset" type="button">重置</button>
+    <button id="bodyApply" type="button">確認套用</button>
+  </div>
 </div>
 
 <nav id="bar" class="glass">
@@ -1273,6 +1344,8 @@ function enhanceTex(tex,mode){ // round-4 "eaten texture" fix, ported
   }catch(e){return tex}
 }
 
+const editMats={hair:[],iris:[],lip:[],coat:[],shorts:[]};
+const editObjs={coat:[],hat:[],flower:null,hairRibbons:[]};
 function treatMaterials(v){
   v.scene.traverse(o=>{
     if(!o.isMesh)return;
@@ -1293,7 +1366,11 @@ function treatMaterials(v){
       }
       if(m.matcapFactor)m.matcapFactor.multiplyScalar(/FACE|SKIN|EYE/i.test(n)?.3:.45); // skin keeps a soft sheen
       if(m.parametricRimColorFactor)m.parametricRimColorFactor.multiplyScalar(.5);
-      if(/Hair_00_HAIR/i.test(n)){
+      if(/EyeIris/i.test(n))editMats.iris.push(m);
+      if(/FaceMouth/i.test(n))editMats.lip.push(m);
+      if(isCoat)editMats.coat.push(m);
+      if(/Bottoms_/i.test(n)&&/CLOTH/i.test(n))editMats.shorts.push(m);
+      if(/Hair_00_HAIR/i.test(n)){editMats.hair.push(m);
         const t=enhanceTex(m.map,'hair');m.map=t;m.shadeMultiplyTexture=t;
         if(m.matcapFactor)m.matcapFactor.multiplyScalar(1.5); // glossy black hair band
         if(m.color)m.color.setRGB(1,1,1);
@@ -1326,6 +1403,8 @@ function treatMaterials(v){
       }
       m.needsUpdate=true;
     }
+    if(isHat)editObjs.hat.push(o);
+    if(isCoat)editObjs.coat.push(o);
     if(isHat||isCoat)o.visible=false; // no straw hat, coat off: black lace camisole + bare arms
   });
 }
@@ -1392,6 +1471,7 @@ function buildHair(v){
   const hairMat=new THREE.MeshStandardMaterial({map:hairTex,color:0xf2f3f8,roughness:.3,metalness:.08,envMapIntensity:1.25,side:THREE.DoubleSide,alphaTest:.07});
   const hairMat2=new THREE.MeshStandardMaterial({map:hairTex,color:0xc9cede,roughness:.36,metalness:.06,envMapIntensity:1.15,side:THREE.DoubleSide,alphaTest:.07});
   const hairDark=new THREE.MeshStandardMaterial({map:hairTex,color:0x8b92a8,roughness:.42,metalness:.04,envMapIntensity:1.05,side:THREE.DoubleSide,alphaTest:.07});
+  editObjs.hairRibbons=[{m:hairMat,c:0xf2f3f8},{m:hairMat2,c:0xc9cede},{m:hairDark,c:0x8b92a8}];
   const g=new THREE.Group();hairSway=[];
   const ribbon=(pts,width,mat,normal,phase=0,amp=.012)=>{
     const curve=new THREE.CatmullRomCurve3(pts.map(p=>V(...p)));
@@ -1464,7 +1544,7 @@ function buildHair(v){
   stamen.rotation.set(-1.15,0,.35);stamen.frustumCulled=false;fg.add(stamen);
   const leaf=mesh(new THREE.SphereGeometry(1,10,8),mat(0x4c8c52,.7),.03,-.026,.008,false);
   leaf.scale.set(.026,.013,.005);leaf.rotation.z=-.7;leaf.frustumCulled=false;fg.add(leaf);
-  head.add(fg);
+  head.add(fg);editObjs.flower=fg;
 }
 
 
@@ -1475,11 +1555,24 @@ function buildHair(v){
    each bust centre + project forward, smoothly to zero at the mask edge.
    The camisole is painted on the same body mesh, so clothing follows the
    shape exactly (nothing pokes through), and spring-bone sway + breathing
-   (chest pose) still apply on top. Default 160%, rounder/fuller with a
-   deeper centre valley (Kevin's reference: full, round, deep cleavage,
-   glossy, lace cradling) while keeping the black lace camisole covered. */
-let bustParts=[],bustCenters=null;
-let bustScale=clamp(parseFloat(localStorage.getItem('island-girl-remake-bust3'))||1.60,.6,2);
+   (chest pose) still apply on top. Default 110%: Kevin chose the natural small arc of his three-view
+   sheet over a pushed-large bust (close side view looked stuffed/conical
+   at 150-160%). Slider still spans 60-200% for manual adjustment. */
+/* Body editor params. 50 = current tuned baseline (5.5% proportions,
+   waist -7.5%); sliders only nudge around it so extremes stay wearable.
+   Bust keeps its own 60-200% scale, default 110% natural. */
+const BODY_DEF={bust:110,height:50,waist:50,hip:50,leg:50,head:50,hair:0,eye:0,lip:0,coat:0,shorts:0,flower:1,coatOn:0,hatOn:0};
+let bodyP={...BODY_DEF};
+try{const saved=JSON.parse(localStorage.getItem('island-girl-remake-body1')||'null');
+  if(saved)for(const k in BODY_DEF)if(isFinite(saved[k]))bodyP[k]=saved[k];
+  else{const old=parseFloat(localStorage.getItem('island-girl-remake-bust5'));
+    if(old)bodyP.bust=clamp(Math.round(old*100),60,200)}
+}catch(e){}
+bodyP.bust=clamp(bodyP.bust,60,200);
+for(const k of['height','waist','hip','leg','head'])bodyP[k]=clamp(bodyP[k],35,65);
+function saveBody(){try{localStorage.setItem('island-girl-remake-body1',JSON.stringify(bodyP))}catch(e){}}
+let bustParts=[],bustCenters=null,shapeParts=[],propBase=null,bodyVrm=null;
+let bustScale=bodyP.bust/100;
 function setupBust(v){
   bustParts=[];const sums={L:[0,0,0,0],R:[0,0,0,0]};
   v.scene.traverse(o=>{
@@ -1506,14 +1599,15 @@ function setupBust(v){
           sm[0]+=pos.getX(i)*w;sm[1]+=pos.getY(i)*w;sm[2]+=pos.getZ(i)*w;sm[3]+=w}
       }
     }
+    let nb=null;
     // smooth the weight mask over mesh adjacency: the raw bust-bone weight
     // edge was steep enough to fold a visible crease line under the bust
     if(maxW>.02&&geo.index){
-      const idxArr=geo.index.array,nb=Array.from({length:pos.count},()=>[]);
+      const idxArr=geo.index.array;nb=Array.from({length:pos.count},()=>[]);
       for(let i=0;i<idxArr.length;i+=3)for(let k=0;k<3;k++){
         nb[idxArr[i+k]].push(idxArr[i+(k+1)%3],idxArr[i+(k+2)%3]);
       }
-      for(let it=0;it<4;it++)for(const w of[wL,wR]){
+      for(let it=0;it<6;it++)for(const w of[wL,wR]){
         const src=w.slice();
         for(let i=0;i<pos.count;i++){
           if(!nb[i].length)continue;
@@ -1522,7 +1616,11 @@ function setupBust(v){
         }
       }
     }
-    if(maxW>.02)bustParts.push({geo,orig:pos.array.slice(),wL,wR});
+    if(maxW>.02){
+      const sp=shapeParts.find(q=>q.geo===geo);
+      if(sp)sp.isBust=true;
+      bustParts.push({geo,orig:sp?sp.orig:pos.array.slice(),wL,wR,nb});
+    }
   });
   bustCenters={};
   for(const side of['L','R']){
@@ -1538,72 +1636,213 @@ function applyBust(scale){
     const pos=part.geo.attributes.position,arr=pos.array,orig=part.orig;
     for(let i=0;i<pos.count;i++){
       const ox=orig[i*3],oy=orig[i*3+1],oz=orig[i*3+2];
-      let x=ox,y=oy,z=oz;
+      const sf=shapeFactor(oy);
+      let x=ox*sf,y=oy,z=oz*sf;
       for(const[side,w]of[['L',part.wL[i]],['R',part.wR[i]]]){
         if(w<=.001)continue;
-        const c=bustCenters[side],m=Math.pow(w,.85)*d;
+        const c=bustCenters[side];
+        // Plateau mask: the whole high-weight cap moves almost together,
+        // so the front keeps the model's own round curvature instead of
+        // the single peak-weight vertex poking out as a cone at close range.
+        const t=clamp((w-.04)/.52,0,1),m=t*t*(3-2*t)*d;
         const dy=oy-c.y;
-        // Teardrop side profile: forward projection peaks below the bust
-        // centre, with a long gentle upper slope and a fuller underside
-        // that tucks back in, instead of one high round mass pushed out.
-        const apexY=-.055,sigma=dy>apexY?.14:.075;
-        const profile=Math.exp(-Math.pow((dy-apexY)/sigma,2));
-        x+=(ox-c.x)*m*.5-Math.sign(c.x||1)*m*.02;   // fuller, centres drawn together
-        z+=Math.exp(-Math.pow(ox/.02,2))*m*.115;     // deep narrow centre valley
-        y+=dy*m*(dy>0?-.05:.62)-m*.034;             // upper slope settles, weight hangs lower
-        z+=(oz-c.z)*m*.48-m*(.018+.070*profile);    // apex mid-low, forward (front = -z)
+        // Teardrop side profile, broadened: forward projection peaks below
+        // the bust centre over a wide plateau, long gentle upper slope,
+        // fuller underside tucking back in.
+        const apexY=-.045,sigma=dy>apexY?.17:.11;
+        const profile=Math.pow(Math.exp(-Math.pow((dy-apexY)/sigma,2)),.55);
+        x+=(ox-c.x)*m*.58-Math.sign(c.x||1)*m*.016; // fuller, centres drawn together
+        z+=Math.exp(-Math.pow(ox/.02,2))*m*.105;     // deep narrow centre valley
+        y+=dy*m*(dy>0?-.03:.42)-m*.026;             // upper slope settles, weight hangs lower
+        z+=(oz-c.z)*m*.30-m*(.010+.044*profile);    // gentler forward push (front = -z)
       }
       arr[i*3]=x;arr[i*3+1]=y;arr[i*3+2]=z;
+    }
+    // Laplacian pass over the displaced bust region only: rounds the apex
+    // geometrically (neighbours pull the peak back) and softens the ribbed
+    // texture kinks, without touching the rest of the body.
+    if(part.nb)for(let it=0;it<2;it++){
+      const src=arr.slice();
+      for(let i=0;i<pos.count;i++){
+        const wmax=Math.max(part.wL[i],part.wR[i]);
+        if(wmax<.02||!part.nb[i].length)continue;
+        let ax=0,ay=0,az=0;
+        for(const j of part.nb[i]){ax+=src[j*3];ay+=src[j*3+1];az+=src[j*3+2]}
+        const n=part.nb[i].length,blend=.20*Math.min(1,wmax*1.6);
+        arr[i*3]=src[i*3]*(1-blend)+ax/n*blend;
+        arr[i*3+1]=src[i*3+1]*(1-blend)+ay/n*blend;
+        arr[i*3+2]=src[i*3+2]*(1-blend)+az/n*blend;
+      }
     }
     pos.needsUpdate=true;
     part.geo.computeVertexNormals();
     part.geo.computeBoundingSphere();
   }
-  const pct=Math.round(bustScale*100);
-  const range=$('#bustRange'),out=$('#bustVal');
-  if(range)range.value=pct;
-  if(out)out.textContent=pct+'%';
-  try{localStorage.setItem('island-girl-remake-bust3',String(bustScale))}catch(e){}
+  bodyP.bust=Math.round(bustScale*100);saveBody();syncBodyUI();
 }
-$('#bustRange').addEventListener('input',e=>applyBust(parseFloat(e.target.value)/100));
 
 /* Proportion pass (~5.5% each total, raised from 3% at Kevin's request;
    still below the earlier big pass that looked worse): legs longer,
    head smaller, waist narrower, shoulders narrower. Face/hair styling
    untouched; added hair ribbons counter-scaled so only head shrinks. */
+function shapeFactor(y){
+  // waist: baseline -7.5% at y=.98; hip: baseline 0 at y=.86. Editor nudges +-4.5%.
+  let f=1;
+  const dw=Math.abs(y-.98)/.11;
+  if(dw<1)f*=1-(.075-(bodyP.waist-50)*.003)*(.5+.5*Math.cos(Math.PI*dw));
+  const dh=Math.abs(y-.86)/.10;
+  if(dh<1)f*=1+(bodyP.hip-50)*.003*(.5+.5*Math.cos(Math.PI*dh));
+  return f;
+}
+function applyShape(){
+  for(const part of shapeParts){
+    if(part.isBust)continue; // bust pass writes these, with shapeFactor applied
+    const pos=part.geo.attributes.position,arr=pos.array,orig=part.orig;
+    for(let i=0;i<pos.count;i++){
+      const f=shapeFactor(orig[i*3+1]);
+      arr[i*3]=orig[i*3]*f;arr[i*3+1]=orig[i*3+1];arr[i*3+2]=orig[i*3+2]*f;
+    }
+    pos.needsUpdate=true;
+  }
+  if(bustParts.length)applyBust(bustScale);
+}
 function applyProportions(v){
+  bodyVrm=v;
   const raw=n=>v.humanoid.getRawBoneNode(n);
+  propBase={legs:{},hipsY:v.humanoid.getNormalizedBoneNode('hips').position.y,headKids:[]};
   for(const side of['left','right']){
     const knee=raw(side+'LowerLeg'),foot=raw(side+'Foot');
-    if(knee)knee.position.y*=1.055;         // thigh +5.5%
-    if(foot)foot.position.y*=1.055;         // shin +5.5%
+    propBase.legs[side]={knee,kneeY:knee?knee.position.y:0,foot,footY:foot?foot.position.y:0};
     const sh=raw(side+'Shoulder'),arm=raw(side+'UpperArm');
-    if(sh)sh.position.x*=.945;              // shoulders -5.5%
+    if(sh)sh.position.x*=.945;              // shoulders -5.5% (fixed)
     if(arm)arm.position.x*=.945;
   }
-  // raise the whole body by the added leg length so feet stay planted
-  const hipsN=v.humanoid.getNormalizedBoneNode('hips');
-  if(hipsN)hipsN.position.y+=(.363+.406)*.055;
-  const head=raw('head');
-  if(head){
-    head.scale.multiplyScalar(.945);        // head -5.5%
-    for(const c of head.children)if(!c.isBone)c.scale.multiplyScalar(1/.945);
-  }
-  // waist -7.5% at its narrowest, smooth falloff, body/cloth geometry only
+  const head=raw('head');propBase.head=head;
+  if(head)for(const c of head.children)if(!c.isBone)propBase.headKids.push({c,s:c.scale.clone()});
+  // capture body/cloth geometry for reversible waist/hip shaping
+  shapeParts=[];
   v.scene.traverse(o=>{
     if(!o.isSkinnedMesh||!o.geometry||!o.geometry.attributes.position)return;
     const mats=Array.isArray(o.material)?o.material:[o.material];
     if(!mats.some(m=>m&&/Body_|Tops_|Bottoms_/i.test(m.name||'')))return;
-    const pos=o.geometry.attributes.position,arr=pos.array;
-    for(let i=0;i<pos.count;i++){
-      const y=arr[i*3+1],d=Math.abs(y-.98)/.11;
-      if(d>=1)continue;
-      const w=.5+.5*Math.cos(Math.PI*d),f=1-.075*w;
-      arr[i*3]*=f;arr[i*3+2]*=f;
-    }
-    pos.needsUpdate=true;
+    shapeParts.push({geo:o.geometry,orig:o.geometry.attributes.position.array.slice(),isBust:false});
+  });
+  applyBodyParams();
+}
+function applyBodyParams(){
+  if(!propBase)return;
+  const legF=1.055+(bodyP.leg-50)*.002;      // baseline legs +5.5%, editor +-3%
+  for(const side of['left','right']){
+    const L=propBase.legs[side];
+    if(L.knee)L.knee.position.y=L.kneeY*legF;
+    if(L.foot)L.foot.position.y=L.footY*legF;
+  }
+  // raise whole body by added leg length so feet stay planted
+  const hipsN=bodyVrm.humanoid.getNormalizedBoneNode('hips');
+  if(hipsN)hipsN.position.y=propBase.hipsY+(.363+.406)*(legF-1);
+  const headS=.945+(bodyP.head-50)*.002;      // baseline head -5.5%, editor +-3%
+  if(propBase.head){
+    propBase.head.scale.setScalar(headS);
+    // added hair keeps (near) constant absolute size as head changes
+    for(const k of propBase.headKids)k.c.scale.copy(k.s).multiplyScalar(1/headS);
+  }
+  if(bodyVrm)bodyVrm.scene.scale.setScalar(1+(bodyP.height-50)*.004); // height +-6%
+  bustScale=clamp(bodyP.bust/100,.6,2);
+  applyShape();
+}
+/* ---------- body editor panel ---------- */
+function cupOf(pct){return pct<80?'A':pct<95?'B':pct<115?'C':pct<140?'D':pct<170?'E':'F'}
+function syncBodyUI(){
+  for(const k of['bust','height','waist','hip','leg','head']){
+    const r=$('#bp-'+k),o=$('#bv-'+k);
+    if(r)r.value=bodyP[k];
+    if(o)o.textContent=k==='bust'?cupOf(bodyP.bust)+' · '+bodyP.bust+'%':bodyP[k]+'%';
+  }
+}
+for(const k of['bust','height','waist','hip','leg','head']){
+  const r=$('#bp-'+k);
+  if(r)r.addEventListener('input',e=>{
+    bodyP[k]=parseFloat(e.target.value);saveBody();
+    if(k==='bust')applyBust(bodyP.bust/100);else{applyBodyParams();syncBodyUI()}
   });
 }
+$('#bodyReset').addEventListener('click',()=>{
+  bodyP={...BODY_DEF};saveBody();applyBodyParams();syncBodyUI();applyStyle();
+});
+$('#bodyBtn').addEventListener('click',()=>{
+  const panel=$('#bodyPanel'),open=panel.classList.toggle('open');
+  $('#viewBtns').classList.toggle('open',open);
+  $('#bodyBtn').classList.toggle('on',open);
+  $('#bodyBtn').setAttribute('aria-expanded',open);
+});
+
+/* style tabs: every control drives the real VRM (tints / visibility) */
+const SWATCHES={
+  hair:[['黑','#23242c',[1,1,1]],['深棕','#4a3220',[1.9,1.25,.8]],['栗棕','#7a4a28',[2.6,1.6,.95]],['亞麻','#a8895a',[3.2,2.5,1.7]],['霧藍','#5a6f9e',[1.1,1.4,2.4]],['粉','#c98aa4',[2.6,1.5,1.9]]],
+  eye:[['深棕','#4a2c1c',[1,1,1]],['琥珀','#a06828',[1.5,1.05,.55]],['綠','#3f7a52',[.55,1.25,.7]],['藍','#3c5f9e',[.5,.75,1.6]],['灰','#7d8590',[.9,.95,1.05]]],
+  lip:[['自然粉','#d98a94',[1,1,1]],['玫瑰','#c04a62',[1.25,.62,.75]],['裸色','#c9a189',[1.1,.95,.85]],['珊瑚','#e07a5f',[1.3,.8,.6]]],
+  coat:[['奶油','#f2e6cf',[1,1,1]],['粉','#f4c9d4',[1.05,.78,.86]],['淺藍','#bcd6ea',[.72,.86,1.05]],['薄荷','#bfe3d2',[.75,.95,.85]],['薰衣草','#d3c6ec',[.86,.78,1.05]]],
+  shorts:[['卡其','#c9b18a',[1,1,1]],['牛仔藍','#7d99bd',[.55,.68,1]],['白','#f4f1e8',[1.25,1.22,1.15]],['粉','#eec3cd',[1.15,.85,.9]],['橄欖','#9aa06b',[.85,.9,.6]]],
+};
+function applyStyle(){
+  const tint=(mats,rgb)=>{for(const m of mats)if(m.color)m.color.setRGB(...rgb)};
+  tint(editMats.hair,SWATCHES.hair[bodyP.hair][2]);
+  for(const r of editObjs.hairRibbons){
+    const base=new THREE.Color(r.c),t=SWATCHES.hair[bodyP.hair][2];
+    r.m.color.setRGB(base.r*t[0],base.g*t[1],base.b*t[2]);
+  }
+  tint(editMats.iris,SWATCHES.eye[bodyP.eye][2]);
+  tint(editMats.lip,SWATCHES.lip[bodyP.lip][2]);
+  tint(editMats.coat,SWATCHES.coat[bodyP.coat][2]);
+  tint(editMats.shorts,SWATCHES.shorts[bodyP.shorts][2]);
+  if(editObjs.flower)editObjs.flower.visible=!!bodyP.flower;
+  for(const o of editObjs.coat)o.visible=!!bodyP.coatOn;
+  for(const o of editObjs.hat)o.visible=!!bodyP.hatOn;
+  for(const k in SWATCHES){
+    const box=$('#sw-'+k);if(!box)continue;
+    [...box.children].forEach((b,i)=>b.classList.toggle('on',i===bodyP[k]));
+  }
+  for(const[id,k]of[['#tog-flower','flower'],['#tog-coat','coatOn'],['#tog-hat','hatOn']]){
+    const b=$(id);if(b){b.classList.toggle('on',!!bodyP[k]);b.textContent=bodyP[k]?'開':'關'}
+  }
+}
+for(const k in SWATCHES){
+  const box=$('#sw-'+k);if(!box)continue;
+  SWATCHES[k].forEach(([name,css],i)=>{
+    const b=document.createElement('button');
+    b.type='button';b.title=name;b.setAttribute('aria-label',name);b.style.background=css;
+    b.addEventListener('click',()=>{bodyP[k]=i;saveBody();applyStyle()});
+    box.appendChild(b);
+  });
+}
+for(const[id,k]of[['#tog-flower','flower'],['#tog-coat','coatOn'],['#tog-hat','hatOn']]){
+  const b=$(id);if(b)b.addEventListener('click',()=>{bodyP[k]=bodyP[k]?0:1;saveBody();applyStyle()});
+}
+for(const b of document.querySelectorAll('#bodyTabs button')){
+  b.addEventListener('click',()=>{
+    for(const x of document.querySelectorAll('#bodyTabs button'))x.classList.toggle('on',x===b);
+    for(const x of document.querySelectorAll('.tabPage'))x.classList.toggle('on',x.id==='tab-'+b.dataset.tab);
+  });
+}
+function editorView(which){
+  for(const b of document.querySelectorAll('#viewBtns button'))b.classList.toggle('on',b.dataset.view===which);
+  const ry=girl.rotation.y,dist=3.4;
+  const dirs={front:ry+Math.PI,side:ry+Math.PI/2,back:ry};
+  const a=dirs[which];
+  camAnim={t0:performance.now(),dur:650,
+    fromPos:camera.position.clone(),fromTg:controls.target.clone(),
+    toPos:V(girl.position.x+Math.sin(a)*dist,1.25,girl.position.z+Math.cos(a)*dist),
+    toTg:V(girl.position.x,.85,girl.position.z)};
+  follow=false;
+}
+for(const b of document.querySelectorAll('#viewBtns button'))
+  b.addEventListener('click',()=>editorView(b.dataset.view));
+$('#bodyApply').addEventListener('click',()=>{
+  $('#bodyPanel').classList.remove('open');$('#viewBtns').classList.remove('open');
+  $('#bodyBtn').classList.remove('on');$('#bodyBtn').setAttribute('aria-expanded','false');
+  speak('這樣好看嗎？');
+});
+syncBodyUI();applyStyle();
 
 async function loadGirl(onp){
   const loader=new GLTFLoader();
@@ -1613,7 +1852,7 @@ async function loadGirl(onp){
   VRMUtils.removeUnnecessaryVertices(gltf.scene);
   if(VRMUtils.combineSkeletons)VRMUtils.combineSkeletons(gltf.scene);
   VRMUtils.rotateVRM0(v);
-  treatMaterials(v);buildHair(v);applyProportions(v);setupBust(v);
+  treatMaterials(v);buildHair(v);applyProportions(v);setupBust(v);applyStyle();
   body.add(v.scene);v.update(0);
   const w=V();
   v.humanoid.getRawBoneNode('hips').getWorldPosition(w);hipsRest=w.y;
@@ -2045,7 +2284,7 @@ function tick(dt){
   }else{
     vrm.humanoid.getRawBoneNode('leftFoot').getWorldPosition(_w);
     vrm.humanoid.getRawBoneNode('rightFoot').getWorldPosition(_w2);
-    err=ankleRest-Math.min(_w.y,_w2.y);
+    err=ankleRest*(1+(bodyP.height-50)*.004)-Math.min(_w.y,_w2.y);
   }
   yOff+=err*Math.min(1,dt*14);
   body.position.y=yOff;
@@ -2112,6 +2351,7 @@ function loop(){
 /* test hooks for headless verification */
 window.__remake={
   get ready(){return !!vrm},get state(){return state},get bust(){return bustScale},setBust:(v)=>applyBust(v),girl,camera,controls,
+  get body(){return{...bodyP}},setBody:(o)=>{Object.assign(bodyP,o);saveBody();applyBodyParams();syncBodyUI();applyStyle()},
   setTime:(n)=>setTime(n,true),
   setState:(s)=>{micro=null;microNext=1e9;react=null;
     if(s==='sit'){girl.position.copy(BENCH_POS);girl.rotation.y=BENCH.ry;state='sit';stateUntil=1e9}
