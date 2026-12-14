@@ -52,8 +52,22 @@
   #bodyFoot{display:flex;gap:8px;margin-top:10px;position:sticky;bottom:-12px;padding:8px 0 12px;background:linear-gradient(180deg,rgba(255,252,245,0),rgba(255,252,245,.95) 35%)}
   #bodyApply{flex:1.4;border:0;font:inherit;font-size:13.5px;font-weight:800;color:var(--accent-ink);background:var(--accent);min-height:44px;border-radius:12px;cursor:pointer}
   @media (max-width:560px){
-    #bodyPanel{left:12px;right:12px;top:auto;bottom:calc(max(12px,env(safe-area-inset-bottom)) + 134px);width:auto;max-height:52vh}
+    /* Editing on a phone: keep the sheet to the bottom ~40% and translucent
+       so Xiaoyou (reframed into the area above it) stays fully visible
+       while sliders move. It sits over the action bar, which is not
+       needed while editing; the 編輯 toggle floats just above the sheet. */
+    #bodyPanel{left:8px;right:8px;top:auto;bottom:max(8px,env(safe-area-inset-bottom));width:auto;max-height:40vh;max-height:40dvh;padding:10px 14px;background:rgba(255,252,245,.74);z-index:7}
+    #bodyPanel h2{display:none}
+    #bodyTabs{margin-bottom:5px}
+    #bodyTabs button{min-height:34px;padding:6px 2px}
+    #bodyPanel input{height:22px}
+    #bodyPanel .row{margin:1px 0}
+    #bodyApply,#bodyReset{min-height:40px}
+    #bodyFoot{bottom:-10px;padding:6px 0 10px;background:linear-gradient(180deg,rgba(255,252,245,0),rgba(255,252,245,.88) 35%)}
+    body.editing #bodyBtn{bottom:calc(max(8px,env(safe-area-inset-bottom)) + 40vh + 10px);bottom:calc(max(8px,env(safe-area-inset-bottom)) + 40dvh + 10px);z-index:8}
+    body.editing #home{display:none}
     #viewBtns{top:calc(max(12px,env(safe-area-inset-top)) + 108px)}
+    #viewBtns button{padding:8px 10px;min-height:40px;font-size:12px}
   }
   #bodyPanel .row{margin:3px 0}
   #bodyPanel label{display:flex;justify-content:space-between;font-size:13px;font-weight:800}
@@ -1769,11 +1783,48 @@ for(const k of['bust','height','waist','hip','leg','head']){
 $('#bodyReset').addEventListener('click',()=>{
   bodyP={...BODY_DEF};saveBody();applyBodyParams();syncBodyUI();applyStyle();
 });
-$('#bodyBtn').addEventListener('click',()=>{
-  const panel=$('#bodyPanel'),open=panel.classList.toggle('open');
+/* Editor camera framing: opening the panel used to cover Xiaoyou on a
+   phone (sheet over the lower half, camera unchanged), so slider changes
+   were invisible. On open, pull back and aim low so her whole body sits
+   in the visible area above the ~40%-high sheet; follow stays on so she
+   keeps that framing if she walks. On close, restore the player's exact
+   previous camera (as an offset from her, in case she moved meanwhile). */
+let editCamSave=null;
+function frameGirlForEditor(){
+  if(!editCamSave)editCamSave={
+    posOff:camera.position.clone().sub(girl.position),
+    tgOff:controls.target.clone().sub(girl.position),
+    follow};
+  const mobile=innerWidth<=560;
+  const dir=camera.position.clone().sub(girl.position);dir.y=0;
+  if(dir.lengthSq()<.01)dir.set(0,0,1);
+  dir.normalize();
+  const dist=mobile?5.35:4.8;
+  camAnim={t0:performance.now(),dur:650,
+    fromPos:camera.position.clone(),fromTg:controls.target.clone(),
+    toPos:V(girl.position.x+dir.x*dist,mobile?1.32:1.3,girl.position.z+dir.z*dist),
+    toTg:V(girl.position.x,mobile?.26:.55,girl.position.z)};
+  follow=true;
+}
+function restoreEditorCamera(){
+  if(!editCamSave)return;
+  camAnim={t0:performance.now(),dur:650,
+    fromPos:camera.position.clone(),fromTg:controls.target.clone(),
+    toPos:girl.position.clone().add(editCamSave.posOff),
+    toTg:girl.position.clone().add(editCamSave.tgOff)};
+  follow=editCamSave.follow;
+  editCamSave=null;
+}
+function setEditorOpen(open){
+  $('#bodyPanel').classList.toggle('open',open);
   $('#viewBtns').classList.toggle('open',open);
   $('#bodyBtn').classList.toggle('on',open);
   $('#bodyBtn').setAttribute('aria-expanded',open);
+  document.body.classList.toggle('editing',open);
+  if(open)frameGirlForEditor();else restoreEditorCamera();
+}
+$('#bodyBtn').addEventListener('click',()=>{
+  setEditorOpen(!$('#bodyPanel').classList.contains('open'));
 });
 
 /* style tabs: every control drives the real VRM (tints / visibility) */
@@ -1826,20 +1877,22 @@ for(const b of document.querySelectorAll('#bodyTabs button')){
 }
 function editorView(which){
   for(const b of document.querySelectorAll('#viewBtns button'))b.classList.toggle('on',b.dataset.view===which);
-  const ry=girl.rotation.y,dist=3.4;
+  // Same pulled-back, low-aim framing as opening the panel, so front /
+  // side / back checks also keep her whole body above the sheet.
+  const mobile=innerWidth<=560;
+  const ry=girl.rotation.y,dist=mobile?5.35:4.8;
   const dirs={front:ry+Math.PI,side:ry+Math.PI/2,back:ry};
   const a=dirs[which];
   camAnim={t0:performance.now(),dur:650,
     fromPos:camera.position.clone(),fromTg:controls.target.clone(),
-    toPos:V(girl.position.x+Math.sin(a)*dist,1.25,girl.position.z+Math.cos(a)*dist),
-    toTg:V(girl.position.x,.85,girl.position.z)};
-  follow=false;
+    toPos:V(girl.position.x+Math.sin(a)*dist,mobile?1.32:1.3,girl.position.z+Math.cos(a)*dist),
+    toTg:V(girl.position.x,mobile?.26:.55,girl.position.z)};
+  follow=true;
 }
 for(const b of document.querySelectorAll('#viewBtns button'))
   b.addEventListener('click',()=>editorView(b.dataset.view));
 $('#bodyApply').addEventListener('click',()=>{
-  $('#bodyPanel').classList.remove('open');$('#viewBtns').classList.remove('open');
-  $('#bodyBtn').classList.remove('on');$('#bodyBtn').setAttribute('aria-expanded','false');
+  setEditorOpen(false);
   speak('這樣好看嗎？');
 });
 syncBodyUI();applyStyle();
