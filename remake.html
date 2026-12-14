@@ -73,8 +73,8 @@
 <button id="home" type="button">◎ 回到小悠</button>
 
 <div id="bust" class="glass">
-  <label for="bustRange">胸部大小 <output id="bustVal">165%</output></label>
-  <input id="bustRange" type="range" min="60" max="200" step="5" value="165">
+  <label for="bustRange">胸部大小 <output id="bustVal">155%</output></label>
+  <input id="bustRange" type="range" min="60" max="200" step="5" value="155">
 </div>
 
 <nav id="bar" class="glass">
@@ -713,7 +713,7 @@ const windUni={value:0};
   const sm=new THREE.MeshStandardMaterial({map:stoneTex,bumpMap:stoneTex,bumpScale:.7,roughness:.95});
   const pts=[[-3.4,-1.5],[-2.2,-.5],[-.9,.35],[.5,1.15],[1.7,2.05],[2.45,3.0],[3.1,4.4],[3.55,5.9],[3.9,7.5]];
   for(const[x,z]of pts){
-    const g=new THREE.CylinderGeometry(sr(.34,.46),sr(.42,.54),.11,11,1);
+    const g=new THREE.CylinderGeometry(sr(.24,.32),sr(.30,.38),.09,11,1);
     const p=g.attributes.position;
     for(let i=0;i<p.count;i++){
       const px=p.getX(i),pz=p.getZ(i);
@@ -751,9 +751,9 @@ let windowMat,lanternGlassMat,lanternGlowMat,interiorLight;
   h.add(mesh(new THREE.BoxGeometry(4.3,2.25,.16),wall,0,1.76,-1.77));             // back
   h.add(mesh(new THREE.BoxGeometry(.16,2.25,3.7),wall,-2.07,1.76,0));             // left
   h.add(mesh(new THREE.BoxGeometry(.16,2.25,3.7),wall,2.07,1.76,0));              // right
-  h.add(mesh(new THREE.BoxGeometry(1.55,2.25,.16),wall,-1.37,1.76,1.77));         // front L
-  h.add(mesh(new THREE.BoxGeometry(1.25,2.25,.16),wall,1.52,1.76,1.77));          // front R
-  h.add(mesh(new THREE.BoxGeometry(1.5,.5,.16),wall,.12,2.64,1.77));              // lintel
+  h.add(mesh(new THREE.BoxGeometry(1.8,2.25,.16),wall,-1.25,1.76,1.77));          // front L
+  h.add(mesh(new THREE.BoxGeometry(1.56,2.25,.16),wall,1.37,1.76,1.77));          // front R
+  h.add(mesh(new THREE.BoxGeometry(.94,.25,.16),wall,.12,2.76,1.77));             // lintel
   // warm interior lining, visible through door and glass
   const lining=(w,hh,x,y,z,ry)=>{
     const p=mesh(new THREE.PlaneGeometry(w,hh),wallIn,x,y,z,false);p.rotation.y=ry;h.add(p);return p;
@@ -768,7 +768,7 @@ let windowMat,lanternGlassMat,lanternGlowMat,interiorLight;
   h.add(mesh(new THREE.BoxGeometry(4.42,.16,.2),trim,0,2.92,-1.8));
   for(let i=0;i<7;i++){
     const bx=-1.95+i*.65;
-    if(bx>-.75&&bx<1.0)continue;
+    if(bx>-.55&&bx<.8)continue;
     h.add(mesh(new THREE.BoxGeometry(.075,2.22,.045),trim,bx,1.76,1.87));
   }
   for(const side of[-1,1])for(let i=0;i<5;i++)
@@ -783,43 +783,43 @@ let windowMat,lanternGlassMat,lanternGlowMat,interiorLight;
   ao(4.3,0,2.58,1.865,0,true);
   // interior: bed with blanket + pillow, rug, shelf, bedside lamp
   {
-    const bed=new THREE.Group();bed.position.set(-1.28,.64,-1.12);bed.rotation.y=.04;
+    const bed=new THREE.Group();bed.position.set(-1.38,.64,-.72);bed.rotation.y=.04;
     const bedWood=new THREE.MeshStandardMaterial({map:benchTex,bumpMap:benchTex,bumpScale:.5,roughness:.92});
-    bed.add(mesh(new THREE.BoxGeometry(1.35,.22,2.15),bedWood,0,.2,0));
-    bed.add(mesh(new THREE.BoxGeometry(1.35,.95,.1),bedWood,0,.62,-1.08));
-    for(const[px,pz]of[[-.6,-1],[.6,-1],[-.6,1],[.6,1]])
-      bed.add(mesh(new THREE.CylinderGeometry(.05,.06,.32,8),trim,px,.05,pz));
-    const mattress=mesh(new THREE.BoxGeometry(1.24,.24,2.02),mat(0xf2ead9,.98),0,.42,0);
+    bed.add(mesh(new THREE.BoxGeometry(1.0,.18,2.0),bedWood,0,.21,0));
+    bed.add(mesh(new THREE.BoxGeometry(1.0,.8,.08),bedWood,0,.55,-1.0));
+    for(const[px,pz]of[[-.42,-.9],[.42,-.9],[-.42,.9],[.42,.9]])
+      bed.add(mesh(new THREE.CylinderGeometry(.04,.05,.26,8),trim,px,.13,pz));
+    const mattress=mesh(new THREE.BoxGeometry(.92,.18,1.92),mat(0xf2ead9,.98),0,.39,0);
     bed.add(mattress);
-    const blanket=mesh(new THREE.BoxGeometry(1.3,.13,1.42),
-      new THREE.MeshStandardMaterial({map:blanketTex,bumpMap:blanketTex,bumpScale:.45,roughness:1}),0,.53,.3);
+    const blanket=mesh(new THREE.BoxGeometry(.98,.09,1.25),
+      new THREE.MeshStandardMaterial({map:blanketTex,bumpMap:blanketTex,bumpScale:.45,roughness:1}),0,.5,.28);
     bed.add(blanket);
-    const pillow=mesh(new THREE.SphereGeometry(.34,18,12),mat(0xfbf4e4,1),0,.58,-.72);
-    pillow.scale.set(1.45,.42,.95);bed.add(pillow);
+    const pillow=mesh(new THREE.SphereGeometry(.34,18,12),mat(0xfbf4e4,1),0,.54,-.68);
+    pillow.scale.set(.95,.32,.62);bed.add(pillow);
     h.add(bed);
-    const rug=mesh(new THREE.CircleGeometry(1.05,36),
+    const rug=mesh(new THREE.CircleGeometry(.75,36),
       new THREE.MeshStandardMaterial({map:rugTex,roughness:1}),.55,.655,.35,false);
     rug.rotation.x=-Math.PI/2;h.add(rug);
-    const shelf=new THREE.Group();shelf.position.set(1.78,1.25,-1.25);shelf.rotation.y=-Math.PI/2;
-    for(let i=0;i<3;i++)shelf.add(mesh(new THREE.BoxGeometry(1.15,.05,.26),trim,0,i*.48,0));
+    const shelf=new THREE.Group();shelf.position.set(1.8,.95,-1.25);shelf.rotation.y=-Math.PI/2;
+    for(let i=0;i<3;i++)shelf.add(mesh(new THREE.BoxGeometry(.95,.04,.22),trim,0,i*.38,0));
     const bookCols=[0x9a4a3c,0x3e6b7a,0xc2a15c,0x5d7a4a,0x7a4a68,0xd8cfb8];
     for(let lvl=0;lvl<3;lvl++)for(let i=0;i<7;i++){
       if(srand()<.18)continue;
-      const b=mesh(new THREE.BoxGeometry(sr(.05,.09),sr(.3,.4),.19),mat(pick(bookCols),.92),
-        -.46+i*.14,lvl*.48+.2,0);
+      const b=mesh(new THREE.BoxGeometry(sr(.04,.07),sr(.22,.3),.16),mat(pick(bookCols),.92),
+        -.38+i*.12,lvl*.38+.15,0);
       b.rotation.z=sr(-.04,.04);shelf.add(b);
     }
     h.add(shelf);
     interiorLight=new THREE.PointLight(0xffb45c,0,7,1.7);
-    interiorLight.position.set(.2,2.25,.2);h.add(interiorLight);
-    const shade=mesh(new THREE.ConeGeometry(.24,.26,14,1,true),
+    interiorLight.position.set(.2,2.42,.2);h.add(interiorLight);
+    const shade=mesh(new THREE.ConeGeometry(.19,.21,14,1,true),
       new THREE.MeshStandardMaterial({color:0xf6d9a8,emissive:0xffa64d,emissiveIntensity:.25,
-        side:THREE.DoubleSide,roughness:.9}),.2,2.32,.2,false);
+        side:THREE.DoubleSide,roughness:.9}),.2,2.5,.2,false);
     h.add(shade);
-    h.add(mesh(new THREE.CylinderGeometry(.012,.012,.55,6),mat(0x3a3128,.7),.2,2.68,.2,false));
+    h.add(mesh(new THREE.CylinderGeometry(.012,.012,.3,6),mat(0x3a3128,.7),.2,2.74,.2,false));
   }
   // door, hinged and ajar
-  const doorPivot=new THREE.Group();doorPivot.position.set(-.58,0,1.84);doorPivot.rotation.y=-.72;
+  const doorPivot=new THREE.Group();doorPivot.position.set(-.35,0,1.84);doorPivot.rotation.y=-.72;
   const door=mesh(new THREE.BoxGeometry(.94,1.98,.07),
     new THREE.MeshStandardMaterial({map:benchTex,bumpMap:benchTex,bumpScale:.6,roughness:.92}),.47,1.62,0);
   doorPivot.add(door);
@@ -827,7 +827,7 @@ let windowMat,lanternGlassMat,lanternGlowMat,interiorLight;
   doorPivot.add(mesh(new THREE.BoxGeometry(.8,.1,.03),trim,.47,.92,.055));
   const knob=mesh(new THREE.SphereGeometry(.045,12,9),mat(0x8a6a34,.45,{metalness:.75}),.84,1.58,.08);
   doorPivot.add(knob);h.add(doorPivot);
-  h.add(mesh(new THREE.BoxGeometry(1.55,.09,.34),stoneM,.12,.6,1.98)); // threshold stone
+  h.add(mesh(new THREE.BoxGeometry(1.15,.09,.3),stoneM,.12,.6,1.95)); // threshold stone
   // real glass: reflective, transparent, warm at night
   windowMat=new THREE.MeshPhysicalMaterial({color:0xcfe4ea,roughness:.06,metalness:0,
     transparent:true,opacity:.34,clearcoat:1,clearcoatRoughness:.08,
@@ -884,7 +884,7 @@ let windowMat,lanternGlassMat,lanternGlowMat,interiorLight;
   // porch: deck, posts, railing, steps
   h.add(mesh(new THREE.BoxGeometry(4.55,.16,1.55),deck,0,.56,2.58));
   for(const px of[-2.08,2.08]){
-    h.add(mesh(new THREE.CylinderGeometry(.085,.105,2.4,12),trim,px,1.82,3.24));
+    h.add(mesh(new THREE.CylinderGeometry(.07,.085,2.4,12),trim,px,1.82,3.24));
     h.add(mesh(new THREE.BoxGeometry(.26,.2,.26),stoneM,px,.68,3.24));
     const brace=mesh(new THREE.BoxGeometry(.07,.85,.07),trim,px*.93,2.62,3.24);
     brace.rotation.z=px<0?-.65:.65;h.add(brace);
@@ -893,15 +893,15 @@ let windowMat,lanternGlassMat,lanternGlowMat,interiorLight;
   for(const side of[-1,1]){
     const rail=new THREE.Group();rail.position.set(side*1.48,0,3.26);
     rail.add(mesh(new THREE.BoxGeometry(1.28,.075,.1),trim,0,1.44,0));
-    rail.add(mesh(new THREE.BoxGeometry(1.28,.05,.07),trim,0,.82,0));
-    for(let i=0;i<6;i++)rail.add(mesh(new THREE.CylinderGeometry(.027,.027,.8,8),trim,-.55+i*.22,1.03,0));
+    rail.add(mesh(new THREE.BoxGeometry(1.28,.05,.07),trim,0,1.04,0));
+    for(let i=0;i<6;i++)rail.add(mesh(new THREE.CylinderGeometry(.022,.022,.8,8),trim,-.55+i*.22,1.03,0));
     h.add(rail);
   }
-  h.add(mesh(new THREE.BoxGeometry(1.55,.15,.58),deck,.12,.37,3.6));
-  h.add(mesh(new THREE.BoxGeometry(1.75,.15,.62),deck,.12,.14,3.92));
+  h.add(mesh(new THREE.BoxGeometry(1.25,.15,.44),deck,.12,.37,3.56));
+  h.add(mesh(new THREE.BoxGeometry(1.4,.15,.46),deck,.12,.14,3.88));
   // thatch roof: six stepped courses, rafter tails, hanging eave fringe
   const thatch=new THREE.MeshStandardMaterial({map:thatchTex,bumpMap:thatchTex,bumpScale:1.25,roughness:1});
-  const roof=new THREE.Group();roof.position.y=2.9;
+  const roof=new THREE.Group();roof.position.y=2.9;roof.scale.set(.92,.7,.92);
   const courses=[[3.42,1.62,0],[3.04,1.56,.34],[2.64,1.5,.66],[2.22,1.44,.96],[1.78,1.38,1.24],[1.32,1.3,1.5]];
   for(const[r,hh,y]of courses){
     const cone=mesh(new THREE.ConeGeometry(r,hh,44,1),thatch,0,y+hh/2,0);
@@ -936,15 +936,15 @@ let windowMat,lanternGlassMat,lanternGlowMat,interiorLight;
   // hanging lantern by the door, with a soft halo sprite at night
   const lg=new THREE.Group();lg.position.set(1.08,2.66,2.68);
   lg.add(mesh(new THREE.CylinderGeometry(.014,.014,.44,6),mat(0x35302a,.6,{metalness:.5}),0,.2,0));
-  lg.add(mesh(new THREE.ConeGeometry(.2,.14,10),mat(0x44311e,.8),0,.02,0));
+  lg.add(mesh(new THREE.ConeGeometry(.16,.11,10),mat(0x44311e,.8),0,.02,0));
   lanternGlassMat=new THREE.MeshStandardMaterial({color:0xffe2b0,emissive:0xffa64d,emissiveIntensity:.15,roughness:.35});
-  lg.add(mesh(new THREE.CylinderGeometry(.115,.13,.27,10),lanternGlassMat,0,-.17,0,false));
+  lg.add(mesh(new THREE.CylinderGeometry(.09,.105,.22,10),lanternGlassMat,0,-.15,0,false));
   for(let i=0;i<4;i++){
     const a=i/4*Math.PI*2+.4;
-    lg.add(mesh(new THREE.BoxGeometry(.022,.3,.022),mat(0x44311e,.8),
-      Math.cos(a)*.13,-.17,Math.sin(a)*.13));
+    lg.add(mesh(new THREE.BoxGeometry(.02,.25,.02),mat(0x44311e,.8),
+      Math.cos(a)*.105,-.15,Math.sin(a)*.105));
   }
-  lg.add(mesh(new THREE.CylinderGeometry(.145,.145,.045,10),mat(0x44311e,.8),0,-.33,0));
+  lg.add(mesh(new THREE.CylinderGeometry(.12,.12,.04,10),mat(0x44311e,.8),0,-.28,0));
   lanternGlowMat=new THREE.SpriteMaterial({map:glowTex,color:0xffb45c,transparent:true,
     opacity:0,depthWrite:false,blending:THREE.AdditiveBlending});
   const halo=new THREE.Sprite(lanternGlowMat);halo.scale.set(1.5,1.5,1);halo.position.y=-.17;
@@ -954,24 +954,24 @@ let windowMat,lanternGlassMat,lanternGlowMat,interiorLight;
 }
 
 /* ---------- bench / campfire / palms / bushes / rocks ---------- */
-const BENCH={x:2.7,z:3.55,seatY:.47,ry:.12};
+const BENCH={x:2.7,z:3.55,seatY:.44,ry:.12}; // seatY = seat top, human scale for ~1.53m girl
 {
-  contactShadow(BENCH.x,BENCH.z,3.1,1.9,.4);
+  contactShadow(BENCH.x,BENCH.z,2.2,1.3,.4);
   const b=new THREE.Group();b.position.set(BENCH.x,0,BENCH.z);b.rotation.y=BENCH.ry;
   const wood=new THREE.MeshStandardMaterial({map:benchTex,bumpMap:benchTex,bumpScale:.7,roughness:.94});
   const dark=mat(0x5f4023,.9),iron=mat(0x3c3833,.5,{metalness:.7});
-  for(let i=0;i<3;i++)b.add(mesh(new THREE.BoxGeometry(2.1,.07,.17),wood,0,BENCH.seatY,-.2+i*.2));
+  for(let i=0;i<3;i++)b.add(mesh(new THREE.BoxGeometry(1.55,.06,.13),wood,0,BENCH.seatY-.03,-.155+i*.155));
   for(let i=0;i<3;i++){
-    const back=mesh(new THREE.BoxGeometry(2.1,.17,.06),wood,0,.78+i*.24,-.34-i*.035);
-    back.rotation.x=-.14;b.add(back);
+    const back=mesh(new THREE.BoxGeometry(1.55,.11,.05),wood,0,.62+i*.14,-.27-i*.015);
+    back.rotation.x=-.12;b.add(back);
   }
-  for(const sx of[-.92,.92]){
-    b.add(mesh(new THREE.BoxGeometry(.11,BENCH.seatY,.58),dark,sx,BENCH.seatY/2,0));
-    const post=mesh(new THREE.BoxGeometry(.09,1.08,.09),dark,sx,.86,-.38);post.rotation.x=-.14;b.add(post);
-    b.add(mesh(new THREE.BoxGeometry(.1,.07,.64),wood,sx,.72,.02)); // armrest
-    b.add(mesh(new THREE.BoxGeometry(.07,.27,.07),dark,sx,.58,.26));
-    for(const by of[BENCH.seatY,.78,1.02,1.26]) // bolt heads
-      b.add(mesh(new THREE.CylinderGeometry(.02,.02,.02,8),iron,sx+(sx<0?-.06:.06),by,by===BENCH.seatY?0:-.36))
+  for(const sx of[-.68,.68]){
+    b.add(mesh(new THREE.BoxGeometry(.09,.38,.44),dark,sx,.19,0));
+    const post=mesh(new THREE.BoxGeometry(.08,.96,.08),dark,sx,.48,-.3);post.rotation.x=-.12;b.add(post);
+    b.add(mesh(new THREE.BoxGeometry(.09,.05,.5),wood,sx,.64,-.02)); // armrest
+    b.add(mesh(new THREE.BoxGeometry(.06,.2,.06),dark,sx,.54,.18));
+    for(const by of[.41,.62,.76,.9]) // bolt heads
+      b.add(mesh(new THREE.CylinderGeometry(.016,.016,.02,8),iron,sx+(sx<0?-.05:.05),by,by===.41?0:-.3))
         .children;
   }
   b.traverse(o=>{if(o.isMesh&&o.geometry.type==='CylinderGeometry'&&o.material===iron)o.rotation.z=Math.PI/2});
@@ -981,40 +981,40 @@ const FIRE={x:4.1,z:-1.3};
 const flames=[],smokePuffs=[];
 let emberGeo,emberVel;
 {
-  contactShadow(FIRE.x,FIRE.z,2.5,2.5,.42);
+  contactShadow(FIRE.x,FIRE.z,2.1,2.1,.42);
   const f=new THREE.Group();f.position.set(FIRE.x,0,FIRE.z);
   const stoneM=new THREE.MeshStandardMaterial({map:stoneTex,bumpMap:stoneTex,bumpScale:.8,roughness:1});
-  const ash=mesh(new THREE.CircleGeometry(.58,26),mat(0x5a524c,1),0,.03,0,false);
+  const ash=mesh(new THREE.CircleGeometry(.46,26),mat(0x5a524c,1),0,.03,0,false);
   ash.rotation.x=-Math.PI/2;f.add(ash);
   for(let i=0;i<12;i++){
     const a=i/12*Math.PI*2+sr(-.1,.1);
-    const s=mesh(new THREE.IcosahedronGeometry(sr(.14,.22),1),stoneM,Math.cos(a)*.58,.1,Math.sin(a)*.58);
+    const s=mesh(new THREE.IcosahedronGeometry(sr(.11,.17),1),stoneM,Math.cos(a)*.46,.08,Math.sin(a)*.46);
     s.scale.set(1.2,.72,.95);s.rotation.set(srand()*3,srand()*3,srand()*3);f.add(s);
   }
   const barkM=new THREE.MeshStandardMaterial({map:barkTex,bumpMap:barkTex,bumpScale:.7,roughness:1});
   const charM=mat(0x2c241e,1);
   for(let i=0;i<6;i++){ // teepee logs, charred ends toward the middle
     const a=i/6*Math.PI*2+sr(-.2,.2);
-    const log=mesh(new THREE.CylinderGeometry(.045,.065,.85,9),i%2?charM:barkM,
-      Math.cos(a)*.2,.2,Math.sin(a)*.2);
+    const log=mesh(new THREE.CylinderGeometry(.035,.05,.65,9),i%2?charM:barkM,
+      Math.cos(a)*.16,.16,Math.sin(a)*.16);
     log.rotation.set(Math.sin(a)*1.02,0,-Math.cos(a)*1.02);
     f.add(log);
-    const end=mesh(new THREE.CircleGeometry(.05,10),
+    const end=mesh(new THREE.CircleGeometry(.04,10),
       new THREE.MeshStandardMaterial({map:woodEndTex,roughness:1}),
-      Math.cos(a)*.48,.045,Math.sin(a)*.48,false);
+      Math.cos(a)*.38,.04,Math.sin(a)*.38,false);
     end.rotation.x=-Math.PI/2;f.add(end);
   }
   // crossed flame billboards with a painted flame texture
   for(let i=0;i<4;i++){
     const fm=new THREE.MeshBasicMaterial({map:flameTex,transparent:true,depthWrite:false,
       side:THREE.DoubleSide,blending:THREE.AdditiveBlending,opacity:.92});
-    const plane=new THREE.Mesh(new THREE.PlaneGeometry(.62,.92),fm);
-    plane.position.y=.48;plane.rotation.y=i*Math.PI/4;
+    const plane=new THREE.Mesh(new THREE.PlaneGeometry(.48,.72),fm);
+    plane.position.y=.4;plane.rotation.y=i*Math.PI/4;
     plane.userData.ph=i*1.7;plane.renderOrder=5;f.add(plane);flames.push(plane);
   }
   const fireHalo=new THREE.Sprite(new THREE.SpriteMaterial({map:glowTex,color:0xff8a3c,
     transparent:true,opacity:.4,depthWrite:false,blending:THREE.AdditiveBlending}));
-  fireHalo.scale.set(2.1,1.7,1);fireHalo.position.y=.55;f.add(fireHalo);
+  fireHalo.scale.set(1.6,1.3,1);fireHalo.position.y=.45;f.add(fireHalo);
   flames.halo=fireHalo;
   // rising embers
   const emberN=MOBILE?42:80;
@@ -1038,19 +1038,19 @@ let emberGeo,emberVel;
   }
   fireLight.position.set(0,.85,0);f.add(fireLight);
   // log stools: bark sides, growth-ring tops
-  for(const[a,r]of[[.5,1.3],[2.4,1.35],[4.2,1.25]]){
+  for(const[a,r]of[[.5,1.12],[2.4,1.16],[4.2,1.08]]){
     const stool=new THREE.Group();
     stool.position.set(Math.cos(a)*r,0,Math.sin(a)*r);
-    stool.add(mesh(new THREE.CylinderGeometry(.3,.34,.44,16,1,true),barkM,0,.22,0));
-    const top=mesh(new THREE.CircleGeometry(.3,16),
-      new THREE.MeshStandardMaterial({map:woodEndTex,bumpMap:woodEndTex,bumpScale:.3,roughness:1}),0,.445,0);
+    stool.add(mesh(new THREE.CylinderGeometry(.19,.22,.4,16,1,true),barkM,0,.2,0));
+    const top=mesh(new THREE.CircleGeometry(.19,16),
+      new THREE.MeshStandardMaterial({map:woodEndTex,bumpMap:woodEndTex,bumpScale:.3,roughness:1}),0,.405,0);
     top.rotation.x=-Math.PI/2;stool.add(top);
     f.add(stool);
   }
   // a wood pile beside the fire
   for(let i=0;i<5;i++){
-    const log=mesh(new THREE.CylinderGeometry(.06,.07,.8,9),barkM,
-      1.05+(i%2)*.13,.07+Math.floor(i/2)*.115,-.75);
+    const log=mesh(new THREE.CylinderGeometry(.05,.06,.65,9),barkM,
+      .92+(i%2)*.11,.06+Math.floor(i/2)*.1,-.68);
     log.rotation.z=Math.PI/2;log.rotation.y=sr(-.12,.12);f.add(log);
   }
   scene.add(f);
@@ -1237,16 +1237,31 @@ function enhanceTex(tex,mode){ // round-4 "eaten texture" fix, ported
       let r=d[i],g=d[i+1],b=d[i+2];
       const lum=.299*r+.587*g+.114*b;
       if(mode==='hair'){r=lum*hairScale*.90;g=lum*hairScale*.94;b=lum*hairScale*1.14}
-      else if(mode==='face'){
-        const sat=1.32,con=1.14;
+      else if(mode==='face'){ // light face pass: even skin, faint blush kept
+        const sat=1.18,con=1.06;
         r=lum+(r-lum)*sat;g=lum+(g-lum)*sat;b=lum+(b-lum)*sat;
-        r=((r/255-.5)*con+.5)*255*.94;g=((g/255-.5)*con+.5)*255*.90;b=((b/255-.5)*con+.5)*255*.87;
-      }else if(mode==='feature'){
-        const sat=1.45;
-        r=(lum+(r-lum)*sat)*.58;g=(lum+(g-lum)*sat)*.58;b=(lum+(b-lum)*sat)*.62;
+        r=((r/255-.5)*con+.5)*255*.99;g=((g/255-.5)*con+.5)*255*.97;b=((b/255-.5)*con+.5)*255*.95;
+        if(r>g+10&&g>=b){r*=1.03;b*=.99} // existing blush/lip pink, gently
+      }else if(mode==='mouth'){ // natural pink lips, not darkened away
+        const sat=1.3;
+        r=(lum+(r-lum)*sat)*.96;g=(lum+(g-lum)*sat)*.80;b=(lum+(b-lum)*sat)*.84;
+      }else if(mode==='brow'){ // soft warm brown brows
+        r=lum*.88+14;g=lum*.70+8;b=lum*.56+5;
+      }else if(mode==='feature'){ // eyeline/lash: defined but not spiky-black
+        const sat=1.2;
+        r=(lum+(r-lum)*sat)*.70;g=(lum+(g-lum)*sat)*.70;b=(lum+(b-lum)*sat)*.73;
       }else if(mode==='iris'){
-        const sat=1.5;
-        r=(lum+(r-lum)*sat)*.72;g=(lum+(g-lum)*sat)*.72;b=(lum+(b-lum)*sat)*.78;
+        const sat=1.4;
+        r=(lum+(r-lum)*sat)*.76;g=(lum+(g-lum)*sat)*.76;b=(lum+(b-lum)*sat)*.80;
+      }else if(mode==='body'){ // skin tone layers, less flat white
+        const sat=1.04,con=1.02;
+        r=lum+(r-lum)*sat;g=lum+(g-lum)*sat;b=lum+(b-lum)*sat;
+        r=((r/255-.5)*con+.5)*255*.99;g=((g/255-.5)*con+.5)*255*.98;b=((b/255-.5)*con+.5)*255*.97;
+      }else if(mode==='cloth'){ // fabric: gentle contrast + fine weave
+        const sat=1.02,con=1.04,px=(i/4)%c.width,py=((i/4)/c.width)|0;
+        r=lum+(r-lum)*sat;g=lum+(g-lum)*sat;b=lum+(b-lum)*sat;
+        const w=((px>>1)+(py>>1))%2?1.5:-1.5;
+        r=((r/255-.5)*con+.5)*255*.99+w;g=((g/255-.5)*con+.5)*255*.99+w;b=((b/255-.5)*con+.5)*255*.99+w;
       }
       d[i]=clamp(r,0,255);d[i+1]=clamp(g,0,255);d[i+2]=clamp(b,0,255);
     }
@@ -1274,24 +1289,39 @@ function treatMaterials(v){
       for(const k of['map','shadeMultiplyTexture','matcapTexture','rimMultiplyTexture']){
         const t=m[k];if(t){t.anisotropy=renderer.capabilities.getMaxAnisotropy();t.colorSpace=THREE.SRGBColorSpace;t.needsUpdate=true}
       }
-      if(m.matcapFactor)m.matcapFactor.multiplyScalar(/FACE|SKIN|EYE/i.test(n)?.18:.45);
+      if(m.matcapFactor)m.matcapFactor.multiplyScalar(/FACE|SKIN|EYE/i.test(n)?.3:.45); // skin keeps a soft sheen
       if(m.parametricRimColorFactor)m.parametricRimColorFactor.multiplyScalar(.5);
       if(/Hair_00_HAIR/i.test(n)){
         const t=enhanceTex(m.map,'hair');m.map=t;m.shadeMultiplyTexture=t;
+        if(m.matcapFactor)m.matcapFactor.multiplyScalar(1.5); // glossy black hair band
         if(m.color)m.color.setRGB(1,1,1);
         if(m.shadeColorFactor)m.shadeColorFactor.setRGB(.55,.57,.68);
       }else if(/Face_00_SKIN/i.test(n)){
         const t=enhanceTex(m.map,'face');m.map=t;m.shadeMultiplyTexture=t;
-        if(m.color)m.color.setRGB(.97,.93,.90);
+        if(m.color)m.color.setRGB(.98,.93,.89); // warm mature skin
         if(m.shadeColorFactor)m.shadeColorFactor.setRGB(.86,.72,.68);
       }else if(/Body_00_SKIN/i.test(n)){
-        if(m.color)m.color.setRGB(.90,.83,.79);
-        if(m.shadeColorFactor)m.shadeColorFactor.setRGB(.84,.70,.66);
+        const t=enhanceTex(m.map,'body');m.map=t;m.shadeMultiplyTexture=t;
+        if(m.color)m.color.setRGB(.94,.87,.82);
+        if(m.shadeColorFactor)m.shadeColorFactor.setRGB(.82,.68,.64);
       }else if(/EyeIris/i.test(n)){
         const t=enhanceTex(m.map,'iris');m.map=t;m.shadeMultiplyTexture=t;
-      }else if(/FaceMouth|FaceEyeline|FaceEyelash|FaceBrow|EyeExtra/i.test(n)){
+      }else if(/FaceMouth/i.test(n)){
+        const t=enhanceTex(m.map,'mouth');m.map=t;m.shadeMultiplyTexture=t;
+      }else if(/FaceBrow/i.test(n)){
+        const t=enhanceTex(m.map,'brow');m.map=t;m.shadeMultiplyTexture=t;
+      }else if(/FaceEyeline|FaceEyelash|EyeExtra/i.test(n)){
         const t=enhanceTex(m.map,'feature');m.map=t;m.shadeMultiplyTexture=t;
+      }else if(/CLOTH/i.test(n)){
+        const t=enhanceTex(m.map,'cloth');m.map=t;m.shadeMultiplyTexture=t;
+        if(m.shadeColorFactor)m.shadeColorFactor.multiplyScalar(.90);
       }else if(m.shadeColorFactor)m.shadeColorFactor.multiplyScalar(.88);
+      // softer shading gradient + less matcap shine = less plastic (skin/cloth/face)
+      if(/SKIN|CLOTH/i.test(n)){
+        if(/SKIN/i.test(n)&&'envMapIntensity' in m)m.envMapIntensity=.45; // skin glow, not plastic
+        if('shadingToonyFactor' in m)m.shadingToonyFactor=Math.min(m.shadingToonyFactor,.85);
+        if(m.matcapFactor)m.matcapFactor.multiplyScalar(.65);
+      }
       m.needsUpdate=true;
     }
     if(isHat||isCoat)o.visible=false; // no straw hat, coat off: black lace camisole + bare arms
@@ -1345,7 +1375,7 @@ function buildHair(v){
     }
     const sheen=x.createLinearGradient(0,0,256,0);
     sheen.addColorStop(0,'rgba(0,0,0,.28)');sheen.addColorStop(.38,'rgba(150,158,185,.10)');
-    sheen.addColorStop(.55,'rgba(195,200,220,.14)');sheen.addColorStop(1,'rgba(0,0,0,.30)');
+    sheen.addColorStop(.55,'rgba(205,210,230,.22)');sheen.addColorStop(1,'rgba(0,0,0,.30)');
     x.globalAlpha=1;x.fillStyle=sheen;x.fillRect(0,0,256,512);
     x.globalCompositeOperation='destination-in';
     const eg=x.createLinearGradient(0,0,256,0);
@@ -1357,9 +1387,9 @@ function buildHair(v){
     x.fillStyle=tg;x.fillRect(0,0,256,512);
     const t=new THREE.CanvasTexture(c);t.colorSpace=THREE.SRGBColorSpace;t.anisotropy=4;return t;
   })();
-  const hairMat=new THREE.MeshStandardMaterial({map:hairTex,color:0xf2f3f8,roughness:.42,metalness:.04,side:THREE.DoubleSide,alphaTest:.07});
-  const hairMat2=new THREE.MeshStandardMaterial({map:hairTex,color:0xc9cede,roughness:.47,metalness:.03,side:THREE.DoubleSide,alphaTest:.07});
-  const hairDark=new THREE.MeshStandardMaterial({map:hairTex,color:0x8b92a8,roughness:.52,metalness:.02,side:THREE.DoubleSide,alphaTest:.07});
+  const hairMat=new THREE.MeshStandardMaterial({map:hairTex,color:0xf2f3f8,roughness:.3,metalness:.08,envMapIntensity:1.25,side:THREE.DoubleSide,alphaTest:.07});
+  const hairMat2=new THREE.MeshStandardMaterial({map:hairTex,color:0xc9cede,roughness:.36,metalness:.06,envMapIntensity:1.15,side:THREE.DoubleSide,alphaTest:.07});
+  const hairDark=new THREE.MeshStandardMaterial({map:hairTex,color:0x8b92a8,roughness:.42,metalness:.04,envMapIntensity:1.05,side:THREE.DoubleSide,alphaTest:.07});
   const g=new THREE.Group();hairSway=[];
   const ribbon=(pts,width,mat,normal,phase=0,amp=.012)=>{
     const curve=new THREE.CatmullRomCurve3(pts.map(p=>V(...p)));
@@ -1443,9 +1473,10 @@ function buildHair(v){
    each bust centre + project forward, smoothly to zero at the mask edge.
    The camisole is painted on the same body mesh, so clothing follows the
    shape exactly (nothing pokes through), and spring-bone sway + breathing
-   (chest pose) still apply on top. Default 165% = large, 多香子量感. */
+   (chest pose) still apply on top. Default 155%: still large, but the old
+   165% read as two high pointy cones on the narrower 5.5% proportions. */
 let bustParts=[],bustCenters=null;
-let bustScale=clamp(parseFloat(localStorage.getItem('island-girl-remake-bust'))||1.65,.6,2);
+let bustScale=clamp(parseFloat(localStorage.getItem('island-girl-remake-bust2'))||1.55,.6,2);
 function setupBust(v){
   bustParts=[];const sums={L:[0,0,0,0],R:[0,0,0,0]};
   v.scene.traverse(o=>{
@@ -1491,13 +1522,13 @@ function applyBust(scale){
       let x=ox,y=oy,z=oz;
       for(const[side,w]of[['L',part.wL[i]],['R',part.wR[i]]]){
         if(w<=.001)continue;
-        const c=bustCenters[side],m=Math.pow(w,1.3)*d;
+        const c=bustCenters[side],m=Math.pow(w,.9)*d;
         const dy=oy-c.y;                            // teardrop profile, not a sphere
         const upper=clamp(dy/.09,0,1),lower=clamp(-dy/.09,0,1);
-        x+=(ox-c.x)*m*.45+Math.sign(c.x||1)*m*.045; // narrower, centres apart -> cleavage
-        z+=Math.exp(-Math.pow(ox/.028,2))*m*.05;     // centre valley between the two
-        y+=dy*m*(upper>0?.18:.95)-m*.038;           // top slope stays gradual, fullness low
-        z+=(oz-c.z)*m*.7-m*(.105-.055*upper-.02*lower); // apex mid-low, forward (front = -z)
+        x+=(ox-c.x)*m*.38+Math.sign(c.x||1)*m*.035; // narrower, centres apart -> cleavage
+        z+=Math.exp(-Math.pow(ox/.028,2))*m*.065;    // centre valley between the two
+        y+=dy*m*(upper>0?.1:.75)-m*.045;            // top slope stays gradual, fullness low
+        z+=(oz-c.z)*m*.5-m*(.074-.062*upper-.03*lower); // soft apex mid-low, forward (front = -z)
       }
       arr[i*3]=x;arr[i*3+1]=y;arr[i*3+2]=z;
     }
@@ -1509,9 +1540,47 @@ function applyBust(scale){
   const range=$('#bustRange'),out=$('#bustVal');
   if(range)range.value=pct;
   if(out)out.textContent=pct+'%';
-  try{localStorage.setItem('island-girl-remake-bust',String(bustScale))}catch(e){}
+  try{localStorage.setItem('island-girl-remake-bust2',String(bustScale))}catch(e){}
 }
 $('#bustRange').addEventListener('input',e=>applyBust(parseFloat(e.target.value)/100));
+
+/* Proportion pass (~5.5% each total, raised from 3% at Kevin's request;
+   still below the earlier big pass that looked worse): legs longer,
+   head smaller, waist narrower, shoulders narrower. Face/hair styling
+   untouched; added hair ribbons counter-scaled so only head shrinks. */
+function applyProportions(v){
+  const raw=n=>v.humanoid.getRawBoneNode(n);
+  for(const side of['left','right']){
+    const knee=raw(side+'LowerLeg'),foot=raw(side+'Foot');
+    if(knee)knee.position.y*=1.055;         // thigh +5.5%
+    if(foot)foot.position.y*=1.055;         // shin +5.5%
+    const sh=raw(side+'Shoulder'),arm=raw(side+'UpperArm');
+    if(sh)sh.position.x*=.945;              // shoulders -5.5%
+    if(arm)arm.position.x*=.945;
+  }
+  // raise the whole body by the added leg length so feet stay planted
+  const hipsN=v.humanoid.getNormalizedBoneNode('hips');
+  if(hipsN)hipsN.position.y+=(.363+.406)*.055;
+  const head=raw('head');
+  if(head){
+    head.scale.multiplyScalar(.945);        // head -5.5%
+    for(const c of head.children)if(!c.isBone)c.scale.multiplyScalar(1/.945);
+  }
+  // waist -7.5% at its narrowest, smooth falloff, body/cloth geometry only
+  v.scene.traverse(o=>{
+    if(!o.isSkinnedMesh||!o.geometry||!o.geometry.attributes.position)return;
+    const mats=Array.isArray(o.material)?o.material:[o.material];
+    if(!mats.some(m=>m&&/Body_|Tops_|Bottoms_/i.test(m.name||'')))return;
+    const pos=o.geometry.attributes.position,arr=pos.array;
+    for(let i=0;i<pos.count;i++){
+      const y=arr[i*3+1],d=Math.abs(y-.98)/.11;
+      if(d>=1)continue;
+      const w=.5+.5*Math.cos(Math.PI*d),f=1-.075*w;
+      arr[i*3]*=f;arr[i*3+2]*=f;
+    }
+    pos.needsUpdate=true;
+  });
+}
 
 async function loadGirl(onp){
   const loader=new GLTFLoader();
@@ -1521,7 +1590,7 @@ async function loadGirl(onp){
   VRMUtils.removeUnnecessaryVertices(gltf.scene);
   if(VRMUtils.combineSkeletons)VRMUtils.combineSkeletons(gltf.scene);
   VRMUtils.rotateVRM0(v);
-  treatMaterials(v);buildHair(v);setupBust(v);
+  treatMaterials(v);buildHair(v);applyProportions(v);setupBust(v);
   body.add(v.scene);v.update(0);
   const w=V();
   v.humanoid.getRawBoneNode('hips').getWorldPosition(w);hipsRest=w.y;
@@ -1641,9 +1710,9 @@ function applyPose(r,k){
 }
 
 /* ---------- behaviour state machine ---------- */
-const BENCH_POS=V(BENCH.x-Math.sin(BENCH.ry)*.06,0,BENCH.z-Math.cos(BENCH.ry)*.06);
+const BENCH_POS=V(BENCH.x-Math.sin(BENCH.ry)*.05,0,BENCH.z-Math.cos(BENCH.ry)*.05);
 const OBSTACLES=[ // keep her out of the furniture
-  {x:HOUSE.x,z:HOUSE.z,r:3.1},{x:FIRE.x,z:FIRE.z,r:1.35},{x:BENCH.x,z:BENCH.z,r:1.15},
+  {x:HOUSE.x,z:HOUSE.z,r:3.1},{x:FIRE.x,z:FIRE.z,r:1.25},{x:BENCH.x,z:BENCH.z,r:.95},
   ...palms.map(p=>({x:p.position.x,z:p.position.z,r:.55}))
 ];
 function walkable(x,z){
