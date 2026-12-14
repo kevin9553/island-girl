@@ -73,8 +73,8 @@
 <button id="home" type="button">◎ 回到小悠</button>
 
 <div id="bust" class="glass">
-  <label for="bustRange">胸部大小 <output id="bustVal">155%</output></label>
-  <input id="bustRange" type="range" min="60" max="200" step="5" value="155">
+  <label for="bustRange">胸部大小 <output id="bustVal">160%</output></label>
+  <input id="bustRange" type="range" min="60" max="200" step="5" value="160">
 </div>
 
 <nav id="bar" class="glass">
@@ -1284,7 +1284,9 @@ function treatMaterials(v){
       if(/^Xiaoyou|Hat|Accessory/i.test(n))isHat=true;
       if(/Tops?_/i.test(n)&&/CLOTH/i.test(n))isCoat=true; // cream cardigan = own primitive
       if(!m.isMToonMaterial)continue;
-      m.outlineWidthFactor*=.42;
+      // body/cloth outline shell intersected the displaced bust and drew a
+      // stray under-bust arc line; keep outline only on face/hair
+      m.outlineWidthFactor*=/Body_|Tops_|Bottoms_|Shoes_/i.test(n)?.08:.42;
       if('envMapIntensity' in m)m.envMapIntensity=.32;
       for(const k of['map','shadeMultiplyTexture','matcapTexture','rimMultiplyTexture']){
         const t=m[k];if(t){t.anisotropy=renderer.capabilities.getMaxAnisotropy();t.colorSpace=THREE.SRGBColorSpace;t.needsUpdate=true}
@@ -1318,9 +1320,9 @@ function treatMaterials(v){
       }else if(m.shadeColorFactor)m.shadeColorFactor.multiplyScalar(.88);
       // softer shading gradient + less matcap shine = less plastic (skin/cloth/face)
       if(/SKIN|CLOTH/i.test(n)){
-        if(/SKIN/i.test(n)&&'envMapIntensity' in m)m.envMapIntensity=.45; // skin glow, not plastic
+        if(/SKIN/i.test(n)&&'envMapIntensity' in m)m.envMapIntensity=.62; // glossy skin highlight
         if('shadingToonyFactor' in m)m.shadingToonyFactor=Math.min(m.shadingToonyFactor,.85);
-        if(m.matcapFactor)m.matcapFactor.multiplyScalar(.65);
+        if(m.matcapFactor&&/CLOTH/i.test(n))m.matcapFactor.multiplyScalar(.65);
       }
       m.needsUpdate=true;
     }
@@ -1473,10 +1475,11 @@ function buildHair(v){
    each bust centre + project forward, smoothly to zero at the mask edge.
    The camisole is painted on the same body mesh, so clothing follows the
    shape exactly (nothing pokes through), and spring-bone sway + breathing
-   (chest pose) still apply on top. Default 155%: still large, but the old
-   165% read as two high pointy cones on the narrower 5.5% proportions. */
+   (chest pose) still apply on top. Default 160%, rounder/fuller with a
+   deeper centre valley (Kevin's reference: full, round, deep cleavage,
+   glossy, lace cradling) while keeping the black lace camisole covered. */
 let bustParts=[],bustCenters=null;
-let bustScale=clamp(parseFloat(localStorage.getItem('island-girl-remake-bust2'))||1.55,.6,2);
+let bustScale=clamp(parseFloat(localStorage.getItem('island-girl-remake-bust3'))||1.60,.6,2);
 function setupBust(v){
   bustParts=[];const sums={L:[0,0,0,0],R:[0,0,0,0]};
   v.scene.traverse(o=>{
@@ -1503,6 +1506,22 @@ function setupBust(v){
           sm[0]+=pos.getX(i)*w;sm[1]+=pos.getY(i)*w;sm[2]+=pos.getZ(i)*w;sm[3]+=w}
       }
     }
+    // smooth the weight mask over mesh adjacency: the raw bust-bone weight
+    // edge was steep enough to fold a visible crease line under the bust
+    if(maxW>.02&&geo.index){
+      const idxArr=geo.index.array,nb=Array.from({length:pos.count},()=>[]);
+      for(let i=0;i<idxArr.length;i+=3)for(let k=0;k<3;k++){
+        nb[idxArr[i+k]].push(idxArr[i+(k+1)%3],idxArr[i+(k+2)%3]);
+      }
+      for(let it=0;it<4;it++)for(const w of[wL,wR]){
+        const src=w.slice();
+        for(let i=0;i<pos.count;i++){
+          if(!nb[i].length)continue;
+          let s=0;for(const j of nb[i])s+=src[j];
+          w[i]=src[i]*.45+(s/nb[i].length)*.55;
+        }
+      }
+    }
     if(maxW>.02)bustParts.push({geo,orig:pos.array.slice(),wL,wR});
   });
   bustCenters={};
@@ -1522,13 +1541,17 @@ function applyBust(scale){
       let x=ox,y=oy,z=oz;
       for(const[side,w]of[['L',part.wL[i]],['R',part.wR[i]]]){
         if(w<=.001)continue;
-        const c=bustCenters[side],m=Math.pow(w,.9)*d;
-        const dy=oy-c.y;                            // teardrop profile, not a sphere
-        const upper=clamp(dy/.09,0,1),lower=clamp(-dy/.09,0,1);
-        x+=(ox-c.x)*m*.38+Math.sign(c.x||1)*m*.035; // narrower, centres apart -> cleavage
-        z+=Math.exp(-Math.pow(ox/.028,2))*m*.065;    // centre valley between the two
-        y+=dy*m*(upper>0?.1:.75)-m*.045;            // top slope stays gradual, fullness low
-        z+=(oz-c.z)*m*.5-m*(.074-.062*upper-.03*lower); // soft apex mid-low, forward (front = -z)
+        const c=bustCenters[side],m=Math.pow(w,.85)*d;
+        const dy=oy-c.y;
+        // Teardrop side profile: forward projection peaks below the bust
+        // centre, with a long gentle upper slope and a fuller underside
+        // that tucks back in, instead of one high round mass pushed out.
+        const apexY=-.055,sigma=dy>apexY?.14:.075;
+        const profile=Math.exp(-Math.pow((dy-apexY)/sigma,2));
+        x+=(ox-c.x)*m*.5-Math.sign(c.x||1)*m*.02;   // fuller, centres drawn together
+        z+=Math.exp(-Math.pow(ox/.02,2))*m*.115;     // deep narrow centre valley
+        y+=dy*m*(dy>0?-.05:.62)-m*.034;             // upper slope settles, weight hangs lower
+        z+=(oz-c.z)*m*.48-m*(.018+.070*profile);    // apex mid-low, forward (front = -z)
       }
       arr[i*3]=x;arr[i*3+1]=y;arr[i*3+2]=z;
     }
@@ -1540,7 +1563,7 @@ function applyBust(scale){
   const range=$('#bustRange'),out=$('#bustVal');
   if(range)range.value=pct;
   if(out)out.textContent=pct+'%';
-  try{localStorage.setItem('island-girl-remake-bust2',String(bustScale))}catch(e){}
+  try{localStorage.setItem('island-girl-remake-bust3',String(bustScale))}catch(e){}
 }
 $('#bustRange').addEventListener('input',e=>applyBust(parseFloat(e.target.value)/100));
 
@@ -1610,7 +1633,8 @@ function microEnv(name,t){
   if(!['idle','sit'].includes(name)){micro=null;return null}
   if(micro&&t>micro.t0+micro.dur){micro=null;microNext=t+rand(7,21)}
   if(!micro&&t>=microNext){
-    micro={k:pick(name==='idle'?['hair','stretch','look']:['hair','foot','look','stretch']),
+    // no 'hair' micro: its arm angles read as a flat horizontal point
+    micro={k:pick(name==='idle'?['stretch','look']:['foot','look']),
            t0:t,dur:rand(2.2,3.8)};
   }
   if(!micro)return null;
@@ -1653,24 +1677,27 @@ function pose(name,t,ph){
     r.hips=[.02,.08,.02];r.spine=[.10+gp*.012,.04,-.025];
     r.chest=[.02+b*.014,0,sway*.006];
     r.head=[.02+gp*.05,gw*.16,-.07+sway*.02];
-    r.leftUpperArm=[-.34+sway*.015,0,-1.0+b*.015];
-    r.leftLowerArm=[0,-1.28+sway2*.03,0];r.leftHand=[.3,.15,-.25];
-    r.rightUpperArm=[.18,0,1.3-b*.015];
-    r.rightLowerArm=[0,.55,0];r.rightHand=[.38,-.1,.32];
+    // hands rest on thighs, elbows bent, fingers softly curled (not flat)
+    r.leftUpperArm=[-.40+sway*.015,0,-1.04+b*.015];
+    r.leftLowerArm=[0,-.82+sway2*.03,0];r.leftHand=[.45,.1,-.12];
+    r.rightUpperArm=[-.34,0,1.08-b*.015];
+    r.rightLowerArm=[0,.78,0];r.rightHand=[.45,-.08,.12];
+    r._curl=.55+.04*Math.sin(t*.9);
   }
   const m=microEnv(name,t);
   if(m){const e=m.e;
     if(m.k==='hair'){
-      r.rightUpperArm=[r.rightUpperArm[0]-.55*e,.3*e,r.rightUpperArm[2]-1.05*e];
-      r.rightLowerArm=[0,r.rightLowerArm[1]+1.55*e,0];
+      r.rightUpperArm=[r.rightUpperArm[0]-.08*e,.15*e,r.rightUpperArm[2]-.78*e];
+      r.rightLowerArm=[0,r.rightLowerArm[1]+.78*e,0];
       r.rightHand=[.2*e,0,.3*e];r.head=[r.head[0]+.05*e,r.head[1]-.12*e,r.head[2]+.10*e];
-      r._curl=.3-.18*e;
-    }else if(m.k==='stretch'){
-      r.leftUpperArm=[r.leftUpperArm[0]-.5*e,0,r.leftUpperArm[2]+1.72*e];
-      r.rightUpperArm=[r.rightUpperArm[0]-.5*e,0,r.rightUpperArm[2]-1.72*e];
-      r.leftLowerArm=[0,r.leftLowerArm[1]+.55*e,0];r.rightLowerArm=[0,r.rightLowerArm[1]-.55*e,0];
+      r._curl=.38-.08*e;
+    }else if(m.k==='stretch'){ // idle only: arms overhead, fingers not flat
+      r.leftUpperArm=[r.leftUpperArm[0]-.12*e,0,r.leftUpperArm[2]+2.25*e];
+      r.rightUpperArm=[r.rightUpperArm[0]-.12*e,0,r.rightUpperArm[2]-2.25*e];
+      r.leftLowerArm=[0,r.leftLowerArm[1]+.3*e,0];r.rightLowerArm=[0,r.rightLowerArm[1]-.3*e,0];
+      r.leftHand=[.15,0,-.2*e];r.rightHand=[.15,0,.2*e];
       r.spine=[r.spine[0]-.10*e,r.spine[1],0];
-      r.head=[r.head[0]-.14*e,r.head[1],r.head[2]];r._curl=.3-.22*e;
+      r.head=[r.head[0]-.14*e,r.head[1],r.head[2]];r._curl=.34-.06*e;
     }else if(m.k==='foot'&&name==='sit'){
       const s=Math.sin(m.p*Math.PI*4)*e;
       r.rightLowerLeg=[r.rightLowerLeg[0]+s*.22,0,0];
@@ -1685,10 +1712,12 @@ function pose(name,t,ph){
   return r;
 }
 function overlay(r,k,t){
-  if(k==='wave'){r.rightUpperArm=[-.25,0,-.95];r.rightLowerArm=[0,0,-.55+.4*Math.sin(t*12)];r.head=[0,0,.08];r._curl=.06}
+  if(k==='wave'){r.rightUpperArm=[-.25,0,-.95];r.rightLowerArm=[0,0,-.55+.4*Math.sin(t*12)];r.head=[0,0,.08];r._curl=.18}
   else if(k==='pat'){r.head=[.15,0,.18];r.neck=[.05,0,.06];
-    r.leftUpperArm=[-.55,0,-1.2];r.rightUpperArm=[-.55,0,1.2];
-    r.leftLowerArm=[0,-1.3,0];r.rightLowerArm=[0,1.3,0];r._curl=.5}
+    // shy hands drawn up toward chest/cheeks, elbows down — not zombie-forward
+    r.leftUpperArm=[-.18,0,-1.28];r.rightUpperArm=[-.18,0,1.28];
+    r.leftLowerArm=[0,-1.5,0];r.rightLowerArm=[0,1.5,0];
+    r.leftHand=[.35,.2,-.2];r.rightHand=[.35,-.2,.2];r._curl=.58}
 }
 function applyPose(r,k){
   const f=(vrm.meta&&vrm.meta.metaVersion==='0')?-1:1;
@@ -2089,6 +2118,8 @@ window.__remake={
     else if(s==='idle'){state='idle';stateUntil=1e9}
     else if(s==='walk'){goTo(V(-3,0,5.5))}
   },
+  setMicro:(k)=>{micro={k,t0:elapsed,dur:3};microNext=1e9},
+  setReact:(k)=>{react={k,until:elapsed+10}},
   place:(x,z,ry)=>{girl.position.set(x,0,z);if(ry!==undefined)girl.rotation.y=ry},
   cam:(p,tg)=>{camAnim=null;follow=false;camera.position.set(...p);controls.target.set(...tg);controls.update()},
   step:(n,dt=1/30)=>{for(let i=0;i<n;i++)tick(dt)}
