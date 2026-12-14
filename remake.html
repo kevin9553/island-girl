@@ -208,7 +208,7 @@ renderer.toneMapping=THREE.ACESFilmicToneMapping;
 renderer.toneMappingExposure=1.06;
 
 const scene=new THREE.Scene();
-scene.fog=new THREE.Fog(0xcfe8f2,26,90);
+scene.fog=new THREE.Fog(0xcfe8f2,34,115);
 const camera=new THREE.PerspectiveCamera(42,1,.1,300);
 camera.position.set(3.6,2.3,8.2);
 
@@ -216,7 +216,7 @@ const controls=new OrbitControls(camera,canvas);
 controls.target.set(0,1.1,1.6);
 controls.enableDamping=true;controls.dampingFactor=.08;
 controls.rotateSpeed=.9;controls.zoomSpeed=.9;controls.panSpeed=.7;
-controls.minDistance=1.6;controls.maxDistance=20;
+controls.minDistance=1.6;controls.maxDistance=27;
 controls.maxPolarAngle=1.5;controls.minPolarAngle=.15;
 controls.touches={ONE:THREE.TOUCH.ROTATE,TWO:THREE.TOUCH.DOLLY_PAN};
 
@@ -230,8 +230,8 @@ addEventListener('resize',resize);resize();
 const sun=new THREE.DirectionalLight(0xfff1d6,2.6);
 sun.castShadow=true;
 sun.shadow.mapSize.set(MOBILE?1024:2048,MOBILE?1024:2048);
-sun.shadow.camera.left=-14;sun.shadow.camera.right=14;
-sun.shadow.camera.top=14;sun.shadow.camera.bottom=-14;
+sun.shadow.camera.left=-20;sun.shadow.camera.right=20;
+sun.shadow.camera.top=20;sun.shadow.camera.bottom=-20;
 sun.shadow.camera.near=1;sun.shadow.camera.far=60;
 sun.shadow.bias=-.00035;sun.shadow.normalBias=.025;sun.shadow.radius=4;
 scene.add(sun,sun.target);
@@ -619,7 +619,7 @@ const water=new THREE.Mesh(new THREE.CircleGeometry(210,96),new THREE.ShaderMate
   vertexShader:`varying vec3 vW;uniform float time;
     void main(){vec4 w=modelMatrix*vec4(position,1.);
     float r=length(w.xz);
-    w.y+= (sin(w.x*.42+time*1.05)+cos(w.z*.36+time*.82)+sin((w.x+w.z)*.21-time*.55))*.028*smoothstep(10.,24.,r);
+    w.y+= (sin(w.x*.42+time*1.05)+cos(w.z*.36+time*.82)+sin((w.x+w.z)*.21-time*.55))*.028*smoothstep(15.,32.,r);
     vW=w.xyz;gl_Position=projectionMatrix*viewMatrix*w;}`,
   fragmentShader:`varying vec3 vW;uniform float time,sunAmt;uniform vec3 deep,shallow,skyCol,sunCol;uniform vec3 sunDir;
     float hash(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
@@ -634,7 +634,7 @@ const water=new THREE.Mesh(new THREE.CircleGeometry(210,96),new THREE.ShaderMate
       float n3=fbm(p*3.4+vec2(time*.22,-time*.16));
       vec3 nrm=normalize(vec3((n1-.5)*.34+(n2-.5)*.3+(n3-.5)*.22,1.,
                               (fbm(p*.4-vec2(time*.045,0.))-.5)*.34+(n2-.5)*.26));
-      vec3 c=mix(shallow,deep,smoothstep(11.5,46.,r));
+      vec3 c=mix(shallow,deep,smoothstep(16.5,58.,r));
       c=mix(c,deep*.72,smoothstep(55.,150.,r));
       vec3 vd=normalize(cameraPosition-vW);
       float fres=pow(1.-max(vd.y,0.),2.4);
@@ -646,11 +646,11 @@ const water=new THREE.Mesh(new THREE.CircleGeometry(210,96),new THREE.ShaderMate
       c+=sunCol*smoothstep(.86,.98,n3)*.16*sunAmt; // sun glints
       // lapping foam: two moving bands + broken lace near the sand
       float lap=sin(r*2.15-time*1.55+sin(ang*7.)*1.3)*.5+.5;
-      float band=smoothstep(1.5,.12,abs(r-12.35-lap*.5));
+      float band=smoothstep(1.5,.12,abs(r-17.55-lap*.5));
       float lace=smoothstep(.58,.86,fbm(vec2(ang*9.,r*2.6-time*1.15)));
-      float foam=clamp(band*(.24+.62*lace)+smoothstep(12.9,12.15,r)*.22,0.,.88);
+      float foam=clamp(band*(.24+.62*lace)+smoothstep(18.1,17.35,r)*.22,0.,.88);
       c=mix(c,vec3(.98,1.,1.),foam);
-      float alpha=mix(.58,.965,smoothstep(11.2,17.,r));
+      float alpha=mix(.58,.965,smoothstep(16.,24.,r));
       alpha=max(alpha,foam*.96);
       float fogF=smoothstep(38.,150.,r);
       c=mix(c,skyCol,fogF*.58);
@@ -666,13 +666,29 @@ function mesh(geo,material,x=0,y=0,z=0,shadow=true){
   m.castShadow=shadow;m.receiveShadow=true;return m;
 }
 const island=new THREE.Group();scene.add(island);
+/* Expanded island (~2x area: grass r 9.9 -> 13.9). New zones: pier S,
+   vegetable garden W, flower garden NE, hill + waterfall pond N. */
+const HILL={x:-3.2,z:-10.8,h:1.5},POND={x:1.7,z:-10.6};
+const PIER={x:5.5,z0:11.4,z1:18.4,deckY:.38};
+const ZONE_OBS=[]; // obstacle circles contributed by the new zones
 // gentle ground undulation, flattened where people walk / buildings sit
 function groundH(x,z){
   const r=Math.hypot(x,z);
-  const edge=THREE.MathUtils.smoothstep(r,5.8,9.7);
+  const edge=THREE.MathUtils.smoothstep(r,8.2,13.6);
   const houseFlat=THREE.MathUtils.smoothstep(Math.hypot(x+4.6,z+3.7),2.6,4.6);
-  return (Math.sin(x*.75+z*.4)*.035+Math.cos(z*1.05-x*.3)*.03)*edge*houseFlat
-       - THREE.MathUtils.smoothstep(r,9.15,9.85)*.34;
+  let y=(Math.sin(x*.75+z*.4)*.035+Math.cos(z*1.05-x*.3)*.03)*edge*houseFlat
+       - THREE.MathUtils.smoothstep(r,12.9,13.85)*.34;
+  const hd=Math.hypot(x-HILL.x,z-HILL.z);
+  y+=HILL.h*Math.exp(-(hd*hd)/(2*2.7*2.7));                    // viewpoint hill
+  const pd=Math.hypot(x-POND.x,z-POND.z);
+  y-=.30*Math.exp(-(pd*pd)/(2*1.25*1.25));                     // pond hollow
+  return y;
+}
+// walkable surface height: pier deck (with entrance ramp) or terrain
+function groundYAt(x,z){
+  if(Math.abs(x-PIER.x)<.9&&z>PIER.z0-1.2&&z<PIER.z1+.4)
+    return lerp(groundH(x,z),PIER.deckY,THREE.MathUtils.smoothstep(z,PIER.z0-.7,PIER.z0+.8));
+  return groundH(x,z);
 }
 function discGeo(rIn,rOut,seg,rings,yFn,uvScale){
   const g=new THREE.RingGeometry(rIn,rOut,seg,rings);
@@ -687,17 +703,17 @@ function discGeo(rIn,rOut,seg,rings,yFn,uvScale){
 }
 {
   const sandM=new THREE.MeshStandardMaterial({map:sandTex,bumpMap:sandTex,bumpScale:.55,roughness:.96});
-  const sand=mesh(discGeo(8.55,13.35,110,16,(x,z,r)=>
-    -.06-THREE.MathUtils.smoothstep(r,9.7,13.35)*.62+Math.sin(Math.atan2(z,x)*13+r*2)*.012,.42),sandM,0,0,0,false);
+  const sand=mesh(discGeo(12.0,18.7,128,16,(x,z,r)=>
+    -.06-THREE.MathUtils.smoothstep(r,13.6,18.7)*.62+Math.sin(Math.atan2(z,x)*13+r*2)*.012,.42),sandM,0,0,0,false);
   island.add(sand);
   // wet sand: darker, smoother, catches the sun near the waterline
-  const wet=mesh(discGeo(10.35,12.85,110,8,(x,z,r)=>
-    -.205-THREE.MathUtils.smoothstep(r,10.35,12.85)*.34,.3),
+  const wet=mesh(discGeo(14.6,18.0,128,8,(x,z,r)=>
+    -.205-THREE.MathUtils.smoothstep(r,14.6,18.0)*.34,.3),
     new THREE.MeshPhysicalMaterial({map:sandTex,color:0xb99a6e,roughness:.24,metalness:0,
       transparent:true,opacity:.66,clearcoat:.55,clearcoatRoughness:.35}),0,.012,0,false);
   island.add(wet);
   const grassM=new THREE.MeshStandardMaterial({map:grassTex,bumpMap:grassTex,bumpScale:.8,roughness:1,color:0xc0cfb0});
-  const grass=mesh(discGeo(0,9.88,110,30,(x,z)=>groundH(x,z)+.015,.34),grassM,0,0,0,false);
+  const grass=mesh(discGeo(0,13.9,140,44,(x,z)=>groundH(x,z)+.015,.34),grassM,0,0,0,false);
   island.add(grass);
   // worn dirt where feet actually go (door -> bench -> fire)
   const dirtTex=canvasTex(256,256,(x,w,h)=>{
@@ -714,8 +730,8 @@ function discGeo(rIn,rOut,seg,rings,yFn,uvScale){
   dirtTex.wrapS=dirtTex.wrapT=THREE.ClampToEdgeWrapping;
   const dirtM=new THREE.MeshStandardMaterial({map:dirtTex,transparent:true,roughness:1,depthWrite:false,
     polygonOffset:true,polygonOffsetFactor:-1});
-  for(const[x,z,sx,sz,ry]of[[-2.2,-.7,4.6,3.1,.6],[.8,1.7,4.2,2.7,.8],[3.2,.6,3.2,3.4,-.4],[2.7,3.7,3.4,2.2,.1]]){
-    const d=mesh(new THREE.PlaneGeometry(sx,sz),dirtM,x,.035,z,false);
+  for(const[x,z,sx,sz,ry]of[[-2.2,-.7,4.6,3.1,.6],[.8,1.7,4.2,2.7,.8],[3.2,.6,3.2,3.4,-.4],[2.7,3.7,3.4,2.2,.1],[-7.6,1.4,5.2,2.6,.25],[5.2,8.6,3.4,5.6,.12],[6.4,-5.4,4.6,3.2,-.7],[-1.4,-7.8,4.4,3.4,.5]]){
+    const d=mesh(new THREE.PlaneGeometry(sx,sz),dirtM,x,groundH(x,z)+.04,z,false);
     d.rotation.x=-Math.PI/2;d.rotation.z=ry;d.receiveShadow=true;island.add(d);
   }
 }
@@ -745,15 +761,19 @@ const windUni={value:0};
          transformed.z+=cos(uWind*1.4+ph)*.03*position.y*position.y*8.5;
        #endif`);
   };
-  const count=MOBILE?9500:17000;
+  const count=MOBILE?11500:20000;
   const im=new THREE.InstancedMesh(blade,gm,count);
   const o=new THREE.Object3D(),col=new THREE.Color();
   let placed=0,guard=0;
   while(placed<count&&guard++<count*8){
-    const a=srand()*Math.PI*2,r=Math.sqrt(srand())*9.45,x=Math.cos(a)*r,z=Math.sin(a)*r;
+    const a=srand()*Math.PI*2,r=Math.sqrt(srand())*13.35,x=Math.cos(a)*r,z=Math.sin(a)*r;
     if(x>-7.7&&x<-1.5&&z>-6.3&&z<-1.1)continue;            // house plot
     if(Math.hypot(x-4.1,z+1.3)<1.05)continue;               // campfire
     if(Math.hypot(x-2.7,z-3.55)<1.25&&srand()<.75)continue; // bench clearing
+    if(x>-12.6&&x<-8.6&&z>-.2&&z<4.6)continue;              // vegetable garden
+    if(Math.hypot(x-8.6,z+7.6)<2.5)continue;                // flower garden
+    if(Math.hypot(x-POND.x,z-POND.z)<1.8)continue;          // pond
+    if(Math.abs(x-PIER.x)<1.1&&z>10.4)continue;             // pier approach
     o.position.set(x,groundH(x,z)+.01,z);
     o.rotation.set(sr(-.3,.3),srand()*6.28,sr(-.3,.3));
     o.scale.set(sr(.75,1.25),sr(.55,1.08),1);o.updateMatrix();
@@ -763,14 +783,14 @@ const windUni={value:0};
   }
   im.count=placed;im.receiveShadow=true;island.add(im);
   // wildflowers on thin stems
-  const fn=MOBILE?150:300;
+  const fn=MOBILE?220:420;
   const stems=new THREE.InstancedMesh(new THREE.CylinderGeometry(.006,.009,.2,5),
     mat(0x3f7038,1),fn);
   const heads=new THREE.InstancedMesh(new THREE.IcosahedronGeometry(.04,1),
     new THREE.MeshStandardMaterial({roughness:.65}),fn);
   const fcols=[0xff9fb8,0xffffff,0xffd166,0xff7d9c,0xc3a6ff,0xffb37d];
   for(let i=0;i<fn;i++){
-    const a=srand()*Math.PI*2,r=1.2+Math.sqrt(srand())*8.1;
+    const a=srand()*Math.PI*2,r=1.2+Math.sqrt(srand())*11.6;
     const x=Math.cos(a)*r,z=Math.sin(a)*r,y=groundH(x,z);
     o.position.set(x,y+.1,z);o.rotation.set(sr(-.18,.18),0,sr(-.18,.18));
     o.scale.setScalar(sr(.75,1.3));o.updateMatrix();stems.setMatrixAt(i,o.matrix);
@@ -785,8 +805,8 @@ const windUni={value:0};
     new THREE.MeshStandardMaterial({roughness:.5}),shellN);
   const scols=[0xfff3e2,0xf6cdb4,0xe8b7c8,0xd9d2c4,0xcbb59a];
   for(let i=0;i<shellN;i++){
-    const a=srand()*Math.PI*2,r=sr(9.7,12.1),x=Math.cos(a)*r,z=Math.sin(a)*r;
-    o.position.set(x,-.1-THREE.MathUtils.smoothstep(r,9.7,13.3)*.55,z);
+    const a=srand()*Math.PI*2,r=sr(13.7,17.2),x=Math.cos(a)*r,z=Math.sin(a)*r;
+    o.position.set(x,-.1-THREE.MathUtils.smoothstep(r,13.7,18.6)*.55,z);
     o.rotation.set(sr(-.4,.4),srand()*6.28,sr(-.4,.4));
     o.scale.set(sr(.7,1.5),sr(.45,.8),sr(.7,1.3));o.updateMatrix();
     shells.setMatrixAt(i,o.matrix);shells.setColorAt(i,col.set(pick(scols)));
@@ -796,7 +816,12 @@ const windUni={value:0};
 // stepping stones: irregular, mossy edges, sunk into the grass
 {
   const sm=new THREE.MeshStandardMaterial({map:stoneTex,bumpMap:stoneTex,bumpScale:.7,roughness:.95});
-  const pts=[[-3.4,-1.5],[-2.2,-.5],[-.9,.35],[.5,1.15],[1.7,2.05],[2.45,3.0],[3.1,4.4],[3.55,5.9],[3.9,7.5]];
+  const pts=[[-3.4,-1.5],[-2.2,-.5],[-.9,.35],[.5,1.15],[1.7,2.05],[2.45,3.0],[3.1,4.4],[3.55,5.9],[3.9,7.5],
+    [4.4,9.2],[5.0,10.6],                                  // -> pier
+    [-4.6,.9],[-6.1,1.5],[-7.7,1.9],                       // -> vegetable garden gate
+    [5.6,-3.4],[6.7,-4.9],[7.5,-6.1],                      // -> flower garden
+    [-.6,-4.6],[-1.3,-6.3],[-2.0,-8.1],[-2.7,-9.6],        // -> hill path
+    [.2,-7.6],[1.0,-8.7]];                                 // -> pond edge
   for(const[x,z]of pts){
     const g=new THREE.CylinderGeometry(sr(.24,.32),sr(.30,.38),.09,11,1);
     const p=g.attributes.position;
@@ -1158,7 +1183,7 @@ const frondDepth=new THREE.MeshDepthMaterial({depthPacking:THREE.RGBADepthPackin
   map:frondTex,alphaTest:.3});
 function palm(x,z,h,lean,ry){
   contactShadow(x,z,2.4,2.4,.36);
-  const g=new THREE.Group();g.position.set(x,0,z);g.rotation.y=ry;
+  const g=new THREE.Group();g.position.set(x,groundH(x,z),z);g.rotation.y=ry;
   const barkM=new THREE.MeshStandardMaterial({map:barkTex,bumpMap:barkTex,bumpScale:.9,roughness:1});
   const pts=[];const seg=9;
   for(let i=0;i<=seg;i++){const t=i/seg;pts.push(V(Math.sin(lean)*h*t*t*.95,h*t,0))}
@@ -1194,7 +1219,9 @@ function palm(x,z,h,lean,ry){
   g.userData.top=top;scene.add(g);return g;
 }
 const palms=[palm(-7.6,2.6,4.6,.16,.7),palm(6.9,4.6,5.1,-.13,2.4),palm(7.4,-4.4,4.3,.2,4.1),
-             palm(-2.2,-7.8,4.9,-.17,1.2),palm(-8.3,-4.9,3.9,.12,5.3),palm(1.8,8.3,4.4,.15,3.3)];
+             palm(-2.2,-7.8,4.9,-.17,1.2),palm(-8.3,-4.9,3.9,.12,5.3),palm(1.8,8.3,4.4,.15,3.3),
+             palm(11.2,5.8,4.8,-.15,1.9),palm(-11.8,-5.2,4.4,.14,4.6),palm(-8.8,9.3,4.7,.17,2.8),
+             palm(10.6,-3.4,4.2,.12,5.8),palm(-12.3,6.4,4.1,-.13,.4)];
 // hibiscus bushes: leaf-cluster alpha planes over a dark core, real flowers
 const leafMat=new THREE.MeshStandardMaterial({map:leafClusterTex,color:0xc9d6bd,transparent:true,alphaTest:.3,
   side:THREE.DoubleSide,roughness:1});
@@ -1202,9 +1229,9 @@ const leafDepth=new THREE.MeshDepthMaterial({depthPacking:THREE.RGBADepthPacking
   map:leafClusterTex,alphaTest:.3});
 const flowerMat=new THREE.MeshStandardMaterial({map:hibiscusTex,transparent:true,alphaTest:.22,
   side:THREE.DoubleSide,roughness:.75});
-for(const[bx,bz,s]of[[-1.2,-5.6,1],[5.9,.6,.85],[-6.9,.4,.9],[.4,-8.2,.8],[6.2,7.2,.75],[-7.9,-1.6,.7]]){
+for(const[bx,bz,s]of[[-1.2,-5.6,1],[5.9,.6,.85],[-6.9,.4,.9],[.4,-8.2,.8],[6.2,7.2,.75],[-7.9,-1.6,.7],[11.6,.8,.9],[-9.4,-8.6,.85],[3.4,11.6,.8],[-11.9,-1.8,.75],[7.8,10.4,.7]]){
   contactShadow(bx,bz,2.1*s,2.1*s,.4);
-  const bush=new THREE.Group();bush.position.set(bx,0,bz);bush.scale.setScalar(s);
+  const bush=new THREE.Group();bush.position.set(bx,groundH(bx,bz),bz);bush.scale.setScalar(s);
   const core=mesh(new THREE.IcosahedronGeometry(.5,2),mat(0x223f28,1),0,.42,0);
   core.scale.set(1.15,.72,1.15);bush.add(core);
   const planes=MOBILE?9:14;
@@ -1231,7 +1258,7 @@ for(const[bx,bz,s]of[[-1.2,-5.6,1],[5.9,.6,.85],[-6.9,.4,.9],[.4,-8.2,.8],[6.2,7
   const wetRockM=new THREE.MeshPhysicalMaterial({map:stoneTex,color:0x8a8d88,roughness:.32,
     clearcoat:.5,clearcoatRoughness:.4});
   for(let i=0;i<9;i++){
-    const a=rand(0,6.28),r=rand(9.8,11.6);
+    const a=rand(0,6.28),r=rand(13.9,16.4);
     const g=new THREE.IcosahedronGeometry(rand(.35,.85),2),p=g.attributes.position;
     const seed=srand()*20;
     for(let j=0;j<p.count;j++){
@@ -1240,8 +1267,285 @@ for(const[bx,bz,s]of[[-1.2,-5.6,1],[5.9,.6,.85],[-6.9,.4,.9],[.4,-8.2,.8],[6.2,7
       v.multiplyScalar(n);p.setXYZ(j,v.x,v.y,v.z);
     }
     g.computeVertexNormals();
-    const rock=mesh(g,r>10.7?wetRockM:rockM,Math.cos(a)*r,-.14,Math.sin(a)*r);
+    const rock=mesh(g,r>15.2?wetRockM:rockM,Math.cos(a)*r,-.14,Math.sin(a)*r);
     rock.scale.y=.6;rock.rotation.set(srand()*3,srand()*3,0);scene.add(rock);
+  }
+}
+
+/* ---------- new zones: pier+boat / vegetable garden / flower garden /
+   hill viewpoint / waterfall pond (instanced crops & flowers, mobile-safe) ---------- */
+let boatGroup,fallTex,flagMesh;
+{
+  const deckM=new THREE.MeshStandardMaterial({map:deckTex,bumpMap:deckTex,bumpScale:.7,roughness:.94});
+  const deckM2=new THREE.MeshStandardMaterial({map:benchTex,bumpMap:benchTex,bumpScale:.7,roughness:.94});
+  const darkM=mat(0x5f4023,.9),ropeM=mat(0xc9b18a,1);
+  const stoneM=new THREE.MeshStandardMaterial({map:stoneTex,bumpMap:stoneTex,bumpScale:.9,roughness:.95});
+  const soilM=mat(0x4a3826,1),leafM=mat(0x3f7038,1);
+  const o=new THREE.Object3D(),col=new THREE.Color();
+
+  /* --- pier: plank deck out over the water, posts, rope rail, boat --- */
+  {
+    const pier=new THREE.Group();scene.add(pier);
+    for(let z=PIER.z0;z<=PIER.z1;z+=.345){
+      const end=z>PIER.z1-1.7,w=end?2.5:1.7;
+      pier.add(mesh(new THREE.BoxGeometry(w,.07,.31),(Math.round(z*10)%2)?deckM:deckM2,PIER.x,PIER.deckY-.035,z));
+    }
+    for(const sx of[-.8,.8])
+      pier.add(mesh(new THREE.BoxGeometry(.12,.14,PIER.z1-PIER.z0),darkM,PIER.x+sx,PIER.deckY-.13,(PIER.z0+PIER.z1)/2));
+    for(let z=PIER.z0+.3;z<=PIER.z1;z+=1.72)for(const sx of[-.78,.78]){
+      const post=mesh(new THREE.CylinderGeometry(.065,.075,1.35,9),darkM,PIER.x+sx,PIER.deckY-.62,z);
+      pier.add(post);
+    }
+    // rope handrail on the west side
+    let prev=null;
+    for(let z=PIER.z0+.4;z<=PIER.z1-1.6;z+=1.72){
+      const top=V(PIER.x-.8,PIER.deckY+.62,z);
+      pier.add(mesh(new THREE.CylinderGeometry(.035,.04,.62,8),darkM,top.x,PIER.deckY+.31,z));
+      if(prev){
+        const mid=prev.clone().add(top).multiplyScalar(.5);mid.y-=.09;
+        for(const[a,b]of[[prev,mid],[mid,top]]){
+          const dir=b.clone().sub(a),len=dir.length();
+          const rope=mesh(new THREE.CylinderGeometry(.018,.018,len,6),ropeM);
+          rope.position.copy(a).add(b).multiplyScalar(.5);
+          rope.quaternion.setFromUnitVectors(V(0,1,0),dir.normalize());
+          pier.add(rope);
+        }
+      }
+      prev=top;
+    }
+    // crates + barrel + lantern post at the end platform
+    pier.add(mesh(new THREE.BoxGeometry(.52,.52,.52),deckM2,PIER.x-.82,PIER.deckY+.26,PIER.z1-.55));
+    pier.add(mesh(new THREE.BoxGeometry(.4,.4,.4),deckM,PIER.x-.78,PIER.deckY+.72,PIER.z1-.5));
+    const barrel=mesh(new THREE.CylinderGeometry(.24,.24,.58,14),deckM2,PIER.x+.85,PIER.deckY+.29,PIER.z1-.6);
+    barrel.scale.set(1,1,1);pier.add(barrel);
+    for(const by of[.12,.46]){
+      const hoop=mesh(new THREE.TorusGeometry(.245,.016,6,20),mat(0x3c3833,.5,{metalness:.6}),
+        PIER.x+.85,PIER.deckY+by,PIER.z1-.6);
+      hoop.rotation.x=Math.PI/2;pier.add(hoop);
+    }
+    pier.add(mesh(new THREE.CylinderGeometry(.04,.05,1.7,8),darkM,PIER.x+1.05,PIER.deckY+.85,PIER.z1-.25));
+    const lampBall=mesh(new THREE.SphereGeometry(.13,14,11),lanternGlassMat,PIER.x+1.05,PIER.deckY+1.78,PIER.z1-.25,false);
+    pier.add(lampBall);
+    ZONE_OBS.push({x:PIER.x-.82,z:PIER.z1-.55,r:.55},{x:PIER.x+.85,z:PIER.z1-.6,r:.45});
+    // little boat bobbing beside the pier
+    boatGroup=new THREE.Group();boatGroup.position.set(PIER.x+2.05,-.16,PIER.z1-1.9);
+    boatGroup.rotation.y=.45;scene.add(boatGroup);
+    const hullM=mat(0x2e7f86,.6,{side:THREE.DoubleSide});
+    const hull=mesh(new THREE.SphereGeometry(1,22,13,0,Math.PI*2,Math.PI/2,Math.PI/2),hullM,0,.34,0);
+    hull.scale.set(.6,.52,1.38);boatGroup.add(hull);
+    const rim=mesh(new THREE.TorusGeometry(1,.045,8,30),deckM2,0,.34,0);
+    rim.rotation.x=Math.PI/2;rim.scale.set(.6,1.38,1);boatGroup.add(rim);
+    for(const bz of[-.55,.15,.75])
+      boatGroup.add(mesh(new THREE.BoxGeometry(.92,.05,.3),deckM,0,.16,bz));
+    boatGroup.add(mesh(new THREE.CylinderGeometry(.03,.04,1.9,8),darkM,0,1.15,-.1));
+    const sailShape=new THREE.Shape([new THREE.Vector2(0,0),new THREE.Vector2(0,1.35),new THREE.Vector2(.78,.12)]);
+    const sail=mesh(new THREE.ShapeGeometry(sailShape),
+      mat(0xf6ecd8,.9,{side:THREE.DoubleSide}),.03,.55,-.08,false);
+    sail.rotation.y=Math.PI/2;boatGroup.add(sail);
+    const flag=mesh(new THREE.PlaneGeometry(.3,.16),mat(0xff8fab,.8,{side:THREE.DoubleSide}),.16,2.02,-.1,false);
+    boatGroup.add(flag);
+  }
+
+  /* --- vegetable garden (west): raised beds, crops, fence, scarecrow --- */
+  {
+    const G={x:-10.6,z:2.2,ry:.25};
+    const g=new THREE.Group();g.position.set(G.x,groundH(G.x,G.z),G.z);g.rotation.y=G.ry;scene.add(g);
+    const toWorld=(lx,lz)=>({x:G.x+lx*Math.cos(G.ry)+lz*Math.sin(G.ry),
+                            z:G.z-lx*Math.sin(G.ry)+lz*Math.cos(G.ry)});
+    const bedZ=[-1.5,-.5,.5,1.5];
+    for(const bz of bedZ){
+      g.add(mesh(new THREE.BoxGeometry(3.1,.2,.82),soilM,0,.1,bz));
+      for(const sx of[-1.58,1.58])g.add(mesh(new THREE.BoxGeometry(.08,.26,.9),deckM2,sx,.13,bz));
+      for(const sz of[-.45,.45])g.add(mesh(new THREE.BoxGeometry(3.24,.26,.08),deckM2,0,.13,bz+sz));
+      for(const lx of[-.95,.95]){const w=toWorld(lx,bz);ZONE_OBS.push({x:w.x,z:w.z,r:.78})}
+    }
+    // leafy greens (instanced flattened spheres, two beds)
+    const leafy=new THREE.InstancedMesh(new THREE.IcosahedronGeometry(.13,1),
+      new THREE.MeshStandardMaterial({roughness:1}),MOBILE?72:110);
+    let li=0;
+    for(const bz of[bedZ[0],bedZ[2]])for(let i=0;i<(MOBILE?36:55);i++){
+      o.position.set(sr(-1.4,1.4),.26,bz+sr(-.28,.28));
+      o.rotation.set(0,srand()*6.28,0);o.scale.set(sr(.8,1.3),sr(.55,.8),sr(.8,1.3));
+      o.updateMatrix();leafy.setMatrixAt(li,o.matrix);
+      leafy.setColorAt(li,col.setHSL(.29+srand()*.05,sr(.4,.6),sr(.22,.36)));li++;
+    }
+    leafy.count=li;leafy.castShadow=true;g.add(leafy);
+    // carrots: orange shoulders + green tops (bed 2)
+    for(let i=0;i<16;i++){
+      const cx=-1.35+i*.18,cz=bedZ[1]+(i%2?.18:-.18);
+      g.add(mesh(new THREE.CylinderGeometry(.035,.02,.07,8),mat(0xe8762c,.8),cx,.22,cz,false));
+      const top=mesh(new THREE.ConeGeometry(.06,.2,7),leafM,cx,.34,cz,false);
+      top.rotation.z=sr(-.25,.25);g.add(top);
+    }
+    // tomatoes on stakes (bed 4) + pumpkins at the corner
+    for(let i=0;i<5;i++){
+      const tx=-1.25+i*.62;
+      g.add(mesh(new THREE.CylinderGeometry(.02,.025,.95,7),darkM,tx,.62,bedZ[3]));
+      const bush=mesh(new THREE.IcosahedronGeometry(.3,1),leafM,tx,.68,bedZ[3]);
+      bush.scale.y=1.15;g.add(bush);
+      for(let j=0;j<5;j++){
+        const a=srand()*6.28;
+        g.add(mesh(new THREE.SphereGeometry(.05,9,8),mat(0xd93a2e,.45),
+          tx+Math.cos(a)*.26,sr(.45,.9),bedZ[3]+Math.sin(a)*.26,false));
+      }
+    }
+    for(const[px,pz,ps]of[[2.05,1.7,.3],[2.35,1.25,.22],[1.8,1.15,.18]]){
+      const pk=mesh(new THREE.SphereGeometry(ps,14,11),mat(0xe8762c,.65),px,ps*.72,pz);
+      pk.scale.y=.78;g.add(pk);
+      g.add(mesh(new THREE.CylinderGeometry(.025,.035,.09,7),mat(0x4a6b35,1),px,ps*1.5,pz,false));
+    }
+    // picket fence with a gate gap on the east side
+    const fenceM=mat(0xe9dcc2,.9);
+    const fx=2.35,fz=2.25;
+    const picket=(x,z)=>g.add(mesh(new THREE.BoxGeometry(.07,.62,.03),fenceM,x,.31,z));
+    for(let x=-fx;x<=fx;x+=.34){picket(x,-fz);picket(x,fz)}
+    for(let z=-fz;z<=fz;z+=.34){picket(-fx,z);if(Math.abs(z)>.55)picket(fx,z)}
+    for(const[rx,rz,rw,rd]of[[0,-fz,fx*2,.04],[0,fz,fx*2,.04],[-fx,0,.04,fz*2],
+                              [fx,-(fz+.55)/2,.04,fz-.55],[fx,(fz+.55)/2,.04,fz-.55]])
+      g.add(mesh(new THREE.BoxGeometry(rw,.06,rd),fenceM,rx,.42,rz));
+    // scarecrow
+    const sc=new THREE.Group();sc.position.set(-2.0,0,-1.9);sc.rotation.y=.7;g.add(sc);
+    sc.add(mesh(new THREE.CylinderGeometry(.035,.045,1.55,8),darkM,0,.78,0));
+    const arms=mesh(new THREE.CylinderGeometry(.028,.028,1.05,8),darkM,0,1.22,0);
+    arms.rotation.z=Math.PI/2-.12;sc.add(arms);
+    sc.add(mesh(new THREE.BoxGeometry(.52,.62,.2),mat(0xc9553e,.95),0,1.05,0));
+    sc.add(mesh(new THREE.SphereGeometry(.17,13,11),mat(0xe8cf9e,1),0,1.56,0));
+    const hat=mesh(new THREE.ConeGeometry(.3,.24,14),mat(0xd9b96a,1),0,1.76,0);sc.add(hat);
+    // watering can by the gate
+    const can=new THREE.Group();can.position.set(2.75,0,.75);can.rotation.y=-.6;g.add(can);
+    can.add(mesh(new THREE.CylinderGeometry(.14,.16,.26,13),mat(0x5b8a72,.5,{metalness:.35}),0,.13,0));
+    const spout=mesh(new THREE.CylinderGeometry(.025,.04,.34,8),mat(0x5b8a72,.5,{metalness:.35}),.2,.16,0);
+    spout.rotation.z=-.9;can.add(spout);
+  }
+
+  /* --- flower garden (north-east): mounded beds, arch, birdbath --- */
+  {
+    const F={x:8.6,z:-7.6};
+    const g=new THREE.Group();g.position.set(F.x,groundH(F.x,F.z),F.z);scene.add(g);
+    const beds=[[-1.15,-.55,1.25,.95],[1.2,-.7,1.1,.85],[.05,1.05,1.45,.95]];
+    for(const[bx,bz,sx,sz]of beds){
+      const mound=mesh(new THREE.SphereGeometry(1,20,13),soilM,bx,-.62,bz);
+      mound.scale.set(sx,.85,sz);g.add(mound);
+      const green=mesh(new THREE.SphereGeometry(1,20,13),mat(0x2f5c33,1),bx,-.55,bz);
+      green.scale.set(sx*.96,.82,sz*.96);g.add(green);
+      ZONE_OBS.push({x:F.x+bx,z:F.z+bz,r:Math.max(sx,sz)*.92});
+    }
+    const fn=MOBILE?260:430;
+    const heads=new THREE.InstancedMesh(new THREE.IcosahedronGeometry(.055,1),
+      new THREE.MeshStandardMaterial({roughness:.6}),fn);
+    const fcols=[0xff8fab,0xffd166,0xffffff,0xc3a6ff,0xff7d6b,0xffb3d9,0x8ecae6];
+    for(let i=0;i<fn;i++){
+      const[bx,bz,sx,sz]=beds[i%3],a=srand()*6.28,rr=Math.sqrt(srand())*.88;
+      const lx=bx+Math.cos(a)*rr*sx,lz=bz+Math.sin(a)*rr*sz;
+      const ly=-.55+.82*Math.sqrt(Math.max(0,1-rr*rr))+.05;
+      o.position.set(lx,ly,lz);o.rotation.set(0,srand()*6.28,0);
+      o.scale.set(1,.75,1).multiplyScalar(sr(.75,1.35));o.updateMatrix();
+      heads.setMatrixAt(i,o.matrix);heads.setColorAt(i,col.set(pick(fcols)));
+    }
+    heads.castShadow=true;g.add(heads);
+    // arch trellis at the garden entrance (south-west side)
+    const arch=new THREE.Group();arch.position.set(-1.7,0,1.55);arch.rotation.y=-.7;g.add(arch);
+    for(const sx of[-.62,.62])
+      arch.add(mesh(new THREE.CylinderGeometry(.04,.05,1.85,9),mat(0xf2ead8,.9),sx,.92,0));
+    const curve=mesh(new THREE.TorusGeometry(.62,.04,8,22,Math.PI),mat(0xf2ead8,.9),0,1.85,0);
+    arch.add(curve);
+    for(let i=0;i<26;i++){
+      const t=srand(),side=srand()<.5?-1:1;
+      const onTop=srand()<.45;
+      const vx=onTop?Math.cos(t*Math.PI)*.62:side*.62;
+      const vy=onTop?1.85+Math.sin(t*Math.PI)*.62:sr(.3,1.8);
+      const leaf=mesh(new THREE.IcosahedronGeometry(sr(.09,.15),1),leafM,vx+sr(-.07,.07),vy,sr(-.08,.08),false);
+      arch.add(leaf);
+      if(srand()<.55)arch.add(mesh(new THREE.SphereGeometry(.05,9,8),
+        mat(pick([0xff8fab,0xffb3d9,0xffffff]),.6),vx+sr(-.1,.1),vy+sr(-.05,.08),.1,false));
+    }
+    // birdbath
+    const bb=new THREE.Group();bb.position.set(.1,0,-.15);g.add(bb);
+    bb.add(mesh(new THREE.CylinderGeometry(.07,.13,.62,12),stoneM,0,.31,0));
+    const bowl=mesh(new THREE.SphereGeometry(.34,18,10,0,Math.PI*2,Math.PI/2,Math.PI/2),stoneM,0,.78,0);
+    bowl.scale.y=.55;bb.add(bowl);
+    const bw=mesh(new THREE.CircleGeometry(.29,20),
+      new THREE.MeshPhysicalMaterial({color:0x6fc3d8,roughness:.12,transparent:true,opacity:.85}),0,.755,0,false);
+    bw.rotation.x=-Math.PI/2;bb.add(bw);
+    ZONE_OBS.push({x:F.x+.1,z:F.z-.15,r:.5});
+  }
+
+  /* --- hill viewpoint + waterfall pond (north) --- */
+  {
+    const topY=groundH(HILL.x,HILL.z);
+    // signpost + flag + log stools on top
+    const sign=new THREE.Group();sign.position.set(HILL.x+.7,topY,HILL.z+.4);sign.rotation.y=.6;scene.add(sign);
+    sign.add(mesh(new THREE.CylinderGeometry(.035,.045,1.15,8),darkM,0,.57,0));
+    const board=mesh(new THREE.BoxGeometry(.78,.2,.04),deckM2,.18,.95,0);board.rotation.z=.06;sign.add(board);
+    const board2=mesh(new THREE.BoxGeometry(.62,.17,.04),deckM,-.14,.72,0);board2.rotation.z=-.05;sign.add(board2);
+    const pole=mesh(new THREE.CylinderGeometry(.025,.035,1.9,8),darkM,HILL.x-.8,topY+.95,HILL.z-.5);
+    scene.add(pole);
+    flagMesh=mesh(new THREE.PlaneGeometry(.62,.34,8,1),
+      mat(0xff8fab,.85,{side:THREE.DoubleSide}),HILL.x-.48,topY+1.72,HILL.z-.5,false);
+    scene.add(flagMesh);
+    for(const[dx,dz]of[[.9,-.7],[-.2,1.0]]){
+      const sx=HILL.x+dx,sz=HILL.z+dz;
+      const stool=mesh(new THREE.CylinderGeometry(.2,.23,.4,14),deckM2,sx,groundH(sx,sz)+.2,sz);
+      scene.add(stool);
+    }
+    // pond water + rock ring
+    const pond=mesh(new THREE.CircleGeometry(1.6,36),
+      new THREE.MeshPhysicalMaterial({color:0x4fb3c9,roughness:.1,transparent:true,opacity:.82,
+        clearcoat:.6,clearcoatRoughness:.25}),POND.x,.02,POND.z,false);
+    pond.rotation.x=-Math.PI/2;pond.scale.set(1.12,.92,1);scene.add(pond);
+    ZONE_OBS.push({x:POND.x,z:POND.z,r:1.85});
+    for(let i=0;i<13;i++){
+      const a=i/13*Math.PI*2+sr(-.15,.15);
+      if(Math.abs(Math.atan2(Math.sin(a-Math.PI),Math.cos(a-Math.PI)))<.5)continue; // waterfall mouth
+      const rx=POND.x+Math.cos(a)*1.72,rz=POND.z+Math.sin(a)*1.5;
+      const rock=mesh(new THREE.IcosahedronGeometry(sr(.2,.38),1),stoneM,rx,groundH(rx,rz)+.1,rz);
+      rock.scale.y=.65;rock.rotation.set(srand()*3,srand()*3,0);scene.add(rock);
+    }
+    // cliff rocks the waterfall spills over (east slope of the hill)
+    for(const[cx,cz,cs,cy]of[[-.7,-11.7,.62,.42],[-.85,-10.6,.58,.72],[-.7,-9.5,.6,.4],
+                              [-.05,-11.6,.42,.18],[0,-9.6,.4,.16],[-1.35,-11.3,.5,.68],[-1.3,-9.9,.48,.62]]){
+      const rock=mesh(new THREE.IcosahedronGeometry(cs,1),stoneM,cx,cy,cz);
+      rock.scale.set(1,.85,1);rock.rotation.set(srand()*2,srand()*3,0);scene.add(rock);
+      ZONE_OBS.push({x:cx,z:cz,r:cs*.95});
+    }
+    // waterfall ribbon with scrolling stripes + foam at the base
+    fallTex=canvasTex(128,256,(x,w,h)=>{
+      x.clearRect(0,0,w,h);
+      for(let i=0;i<46;i++){
+        const px=srand()*w;x.fillStyle=`rgba(235,250,255,${sr(.25,.75)})`;
+        x.fillRect(px,0,sr(1.5,4.5),h);
+      }
+      for(let i=0;i<300;i++){
+        x.fillStyle=`rgba(255,255,255,${sr(.2,.6)})`;
+        x.fillRect(srand()*w,srand()*h,sr(1,3),sr(4,16));
+      }
+    },1,2.2);
+    const seg=12,pos=[],uvA=[],idx=[];
+    for(let i=0;i<=seg;i++){
+      const t=i/seg;
+      const fx=lerp(-.5,1.0,t),fy=lerp(1.22,.03,Math.pow(t,1.35));
+      pos.push(fx,fy,POND.z-.5, fx,fy,POND.z+.5);
+      uvA.push(0,t,1,t);
+      if(i<seg){const a=i*2;idx.push(a,a+1,a+2,a+1,a+3,a+2)}
+    }
+    const fg=new THREE.BufferGeometry();
+    fg.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));
+    fg.setAttribute('uv',new THREE.Float32BufferAttribute(uvA,2));
+    fg.setIndex(idx);fg.computeVertexNormals();
+    const fall=new THREE.Mesh(fg,new THREE.MeshBasicMaterial({map:fallTex,transparent:true,
+      opacity:.8,depthWrite:false,side:THREE.DoubleSide}));
+    fall.renderOrder=4;scene.add(fall);
+    const foam=mesh(new THREE.CircleGeometry(.62,24),
+      new THREE.MeshBasicMaterial({map:glowTex,color:0xffffff,transparent:true,opacity:.75,depthWrite:false}),
+      1.05,.055,POND.z,false);
+    foam.rotation.x=-Math.PI/2;foam.scale.set(1.25,.85,1);foam.renderOrder=4;scene.add(foam);
+    // lily pads on the pond
+    for(const[lx,lz]of[[2.3,-11.2],[1.2,-9.9],[2.6,-10.1]]){
+      const pad=mesh(new THREE.CircleGeometry(sr(.14,.2),14,0,5.4),mat(0x3d7a44,.8),lx,.045,lz,false);
+      pad.rotation.x=-Math.PI/2;pad.rotation.z=srand()*6;scene.add(pad);
+    }
+    const lotus=mesh(new THREE.ConeGeometry(.07,.12,8),mat(0xffb3d9,.6),2.3,.1,-11.2,false);
+    scene.add(lotus);
   }
 }
 
@@ -1802,8 +2106,8 @@ function frameGirlForEditor(){
   const dist=mobile?5.35:4.8;
   camAnim={t0:performance.now(),dur:650,
     fromPos:camera.position.clone(),fromTg:controls.target.clone(),
-    toPos:V(girl.position.x+dir.x*dist,mobile?1.32:1.3,girl.position.z+dir.z*dist),
-    toTg:V(girl.position.x,mobile?.26:.55,girl.position.z)};
+    toPos:V(girl.position.x+dir.x*dist,groundYAt(girl.position.x,girl.position.z)+(mobile?1.32:1.3),girl.position.z+dir.z*dist),
+    toTg:V(girl.position.x,groundYAt(girl.position.x,girl.position.z)+(mobile?.26:.55),girl.position.z)};
   follow=true;
 }
 function restoreEditorCamera(){
@@ -1885,8 +2189,8 @@ function editorView(which){
   const a=dirs[which];
   camAnim={t0:performance.now(),dur:650,
     fromPos:camera.position.clone(),fromTg:controls.target.clone(),
-    toPos:V(girl.position.x+Math.sin(a)*dist,mobile?1.32:1.3,girl.position.z+Math.cos(a)*dist),
-    toTg:V(girl.position.x,mobile?.26:.55,girl.position.z)};
+    toPos:V(girl.position.x+Math.sin(a)*dist,groundYAt(girl.position.x,girl.position.z)+(mobile?1.32:1.3),girl.position.z+Math.cos(a)*dist),
+    toTg:V(girl.position.x,groundYAt(girl.position.x,girl.position.z)+(mobile?.26:.55),girl.position.z)};
   follow=true;
 }
 for(const b of document.querySelectorAll('#viewBtns button'))
@@ -2034,19 +2338,28 @@ function applyPose(r,k){
 const BENCH_POS=V(BENCH.x-Math.sin(BENCH.ry)*.05,0,BENCH.z-Math.cos(BENCH.ry)*.05);
 const OBSTACLES=[ // keep her out of the furniture
   {x:HOUSE.x,z:HOUSE.z,r:3.1},{x:FIRE.x,z:FIRE.z,r:1.25},{x:BENCH.x,z:BENCH.z,r:.95},
-  ...palms.map(p=>({x:p.position.x,z:p.position.z,r:.55}))
+  ...palms.map(p=>({x:p.position.x,z:p.position.z,r:.55})),...ZONE_OBS
 ];
+const onPier=p=>Math.abs(p.x-PIER.x)<.9&&p.z>PIER.z0-.4;
 function walkable(x,z){
-  if(Math.hypot(x,z)>8.4)return false;
+  if(onPier({x,z}))return z<PIER.z1-.25;
+  if(Math.hypot(x,z)>12.7)return false;
   return OBSTACLES.every(o=>Math.hypot(x-o.x,z-o.z)>o.r);
 }
 function randomSpot(){
   for(let i=0;i<40;i++){
-    const a=rand(0,Math.PI*2),r=rand(1.2,8),x=Math.cos(a)*r,z=Math.sin(a)*r;
+    const a=rand(0,Math.PI*2),r=rand(1.2,12.2),x=Math.cos(a)*r,z=Math.sin(a)*r;
     if(walkable(x,z))return V(x,0,z);
   }
   return V(0,0,2);
 }
+const SPOTS=[ // named destinations in the new zones
+  {p:V(PIER.x,0,PIER.z1-1.1),doing:'在碼頭看海',line:'碼頭的風好大，海好藍！'},
+  {p:V(-7.9,0,2.1),doing:'在菜園旁邊',line:'番茄紅了耶，好想摘一顆。'},
+  {p:V(6.9,0,-5.9),doing:'在花園裡',line:'花開得好漂亮，香香的。'},
+  {p:V(HILL.x,0,HILL.z),doing:'在小山坡上',line:'從這裡看，整座島都看得到！'},
+  {p:V(1.4,0,-8.5),doing:'在瀑布池邊',line:'瀑布的水聲好療癒……'},
+];
 const LINES={
   idle:['海風好舒服……','今天的雲好可愛。','嗯……想吃點心了。','你在看我嗎？'],
   walk:['去那邊看看～','散步散步。','沙灘的沙好軟。'],
@@ -2061,7 +2374,22 @@ let settle=null; // {pos,ry,then}
 const doingEl=$('#doing');
 function setDoing(s){doingEl.textContent=s}
 function goTo(target,then){
-  path=[target];settle=then||null;state='walk';
+  path=[];
+  // route via the pier entrance when crossing between land and pier
+  if(onPier(girl.position)!==onPier(target))path.push(V(PIER.x,0,PIER.z0-1.1));
+  // detour around the pond / house if the straight line cuts through
+  for(const o of[{x:POND.x,z:POND.z,r:2.1},{x:HOUSE.x,z:HOUSE.z,r:3.4}]){
+    const ax=girl.position.x,az=girl.position.z,bx=target.x,bz=target.z;
+    const dx=bx-ax,dz=bz-az,len2=dx*dx+dz*dz;if(len2<.01)continue;
+    const tt=clamp(((o.x-ax)*dx+(o.z-az)*dz)/len2,0,1);
+    if(Math.hypot(ax+dx*tt-o.x,az+dz*tt-o.z)<o.r&&tt>.08&&tt<.92){
+      const side=((o.x-ax)*dz-(o.z-az)*dx)>0?-1:1;
+      const px=-dz/Math.sqrt(len2)*side,pz=dx/Math.sqrt(len2)*side;
+      const wp=V(o.x+px*(o.r+.6),0,o.z+pz*(o.r+.6));
+      if(Math.hypot(wp.x,wp.z)<12.6)path.push(wp);
+    }
+  }
+  path.push(target);settle=then||null;state='walk';
 }
 function startIdle(dur=rand(5,10)){
   state='idle';path=[];settle=null;stateUntil=elapsed+dur;setDoing('正在發呆');
@@ -2073,8 +2401,9 @@ function startSit(){
 }
 function chooseNext(){
   const roll=Math.random();
-  if(roll<.42){goTo(randomSpot());setDoing('在島上散步');if(Math.random()<.5)speak(pick(LINES.walk))}
-  else if(roll<.68)startSit();
+  if(roll<.34){goTo(randomSpot());setDoing('在島上散步');if(Math.random()<.5)speak(pick(LINES.walk))}
+  else if(roll<.52)startSit();
+  else if(roll<.8){const sp=pick(SPOTS);goTo(sp.p.clone());setDoing('正要去'+sp.doing.slice(1));speak(sp.line)}
   else{startIdle();if(Math.random()<.55)speak(pick(LINES.idle))}
 }
 function doReact(kind,dur=2.2){
@@ -2142,12 +2471,16 @@ canvas.addEventListener('pointerup',e=>{
   if(ray.intersectObject(body,true).length){patGirl();return}
   const ground=new THREE.Plane(V(0,1,0),0),hit=V();
   if(ray.ray.intersectPlane(ground,hit)){
-    const r=Math.hypot(hit.x,hit.z);
-    if(r>8.4){hit.x*=8.4/r;hit.z*=8.4/r}
-    if(!walkable(hit.x,hit.z)){
-      const s=randomSpot();hit.x=s.x;hit.z=s.z;
+    if(Math.abs(hit.x-PIER.x)<1.3&&hit.z>PIER.z0-1){ // tapped the pier
+      hit.x=PIER.x;hit.z=clamp(hit.z,PIER.z0,PIER.z1-.4);
+    }else{
+      const r=Math.hypot(hit.x,hit.z);
+      if(r>12.7){hit.x*=12.7/r;hit.z*=12.7/r}
+      if(!walkable(hit.x,hit.z)){
+        const s=randomSpot();hit.x=s.x;hit.z=s.z;
+      }
     }
-    tapMark.position.set(hit.x,.03,hit.z);tapMarkT=elapsed;
+    tapMark.position.set(hit.x,groundYAt(hit.x,hit.z)+.04,hit.z);tapMarkT=elapsed;
     goTo(V(hit.x,0,hit.z));setDoing('正要走過去');speak(pick(LINES.ground));
   }
 });
@@ -2170,7 +2503,7 @@ document.querySelectorAll('#bar button').forEach(b=>b.addEventListener('click',(
     const dir=c.clone().sub(girl.position).setY(0);
     const target=girl.position.clone().add(dir.setLength(Math.max(0,dir.length()-1.7)));
     const r=Math.hypot(target.x,target.z);
-    if(r>8.4){target.x*=8.4/r;target.z*=8.4/r}
+    if(r>12.7&&!onPier(target)){target.x*=12.7/r;target.z*=12.7/r}
     goTo(V(target.x,0,target.z));setDoing('正要走過來');speak(pick(LINES.come));
   }
   else if(a==='sit'){
@@ -2203,6 +2536,10 @@ function tick(dt){
     p.userData.top.rotation.z=Math.sin(t*.7+p.position.x)*.024;
     p.userData.top.rotation.x=Math.cos(t*.53+p.position.z)*.016;
   }
+  if(boatGroup){boatGroup.position.y=-.16+Math.sin(t*1.15)*.035;
+    boatGroup.rotation.z=Math.sin(t*.9)*.022;boatGroup.rotation.x=Math.cos(t*.75)*.014}
+  if(fallTex)fallTex.offset.y-=dt*1.35;
+  if(flagMesh)flagMesh.rotation.y=Math.sin(t*2.6)*.28;
   flames.forEach((f,i)=>{
     const s=1+Math.sin(t*11+f.userData.ph)*.15+Math.sin(t*23+i*2.3)*.07;
     f.scale.set(2-s*.72,s,1);
@@ -2337,7 +2674,7 @@ function tick(dt){
   }else{
     vrm.humanoid.getRawBoneNode('leftFoot').getWorldPosition(_w);
     vrm.humanoid.getRawBoneNode('rightFoot').getWorldPosition(_w2);
-    err=ankleRest*(1+(bodyP.height-50)*.004)-Math.min(_w.y,_w2.y);
+    err=groundYAt(girl.position.x,girl.position.z)+ankleRest*(1+(bodyP.height-50)*.004)-Math.min(_w.y,_w2.y);
   }
   yOff+=err*Math.min(1,dt*14);
   body.position.y=yOff;
@@ -2368,9 +2705,9 @@ function tick(dt){
     controls.target.lerpVectors(camAnim.fromTg,camAnim.toTg,e);
     if(kk>=1)camAnim=null;
   }
-  controls.target.x=clamp(controls.target.x,-10,10);
-  controls.target.y=clamp(controls.target.y,.3,3);
-  controls.target.z=clamp(controls.target.z,-10,10);
+  controls.target.x=clamp(controls.target.x,-15,15);
+  controls.target.y=clamp(controls.target.y,.3,4.2);
+  controls.target.z=clamp(controls.target.z,-15,19);
   controls.update();
   if(camera.position.y<.32)camera.position.y=.32;
   renderer.render(scene,camera);
@@ -2405,7 +2742,7 @@ function loop(){
 window.__remake={
   get ready(){return !!vrm},get state(){return state},get bust(){return bustScale},setBust:(v)=>applyBust(v),girl,camera,controls,
   get body(){return{...bodyP}},setBody:(o)=>{Object.assign(bodyP,o);saveBody();applyBodyParams();syncBodyUI();applyStyle()},
-  setTime:(n)=>setTime(n,true),
+  setTime:(n)=>setTime(n,true),groundYAt,walkable,goTo:(x,z)=>goTo(V(x,0,z)),
   setState:(s)=>{micro=null;microNext=1e9;react=null;
     if(s==='sit'){girl.position.copy(BENCH_POS);girl.rotation.y=BENCH.ry;state='sit';stateUntil=1e9}
     else if(s==='idle'){state='idle';stateUntil=1e9}
