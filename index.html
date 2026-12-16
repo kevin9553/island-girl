@@ -2048,12 +2048,58 @@ function mountCharacter(v){
  }else{
   applyOutfitToVRM(v,S.outfit);
  }
+ shapeVRM(v);
  v.update(0);const w=V();
  v.humanoid.getRawBoneNode('hips').getWorldPosition(w);hipsRest=w.y-ch.position.y;
  v.humanoid.getRawBoneNode('leftFoot').getWorldPosition(w);ankleRest=w.y-ch.position.y;
  if(v.lookAt){v.lookAt.target=camera;v.lookAt.autoUpdate=true}
  yOff=0;
  return v;
+}
+
+/* Round-12 body proportions (Kevin: "比例怪" -> head too small, body too long and thin,
+   flat figure, didn't fit the scene). The VRoid sample is a 58%-leg runway figure; this
+   reshapes the raw skeleton toward an AI少女-style figure: head +10%, shorter thighs and
+   shins with fuller legs, wider hips with a narrower waist, fuller bust (follows the
+   existing 身材曲線 / 胸部大小 settings, which used to only touch the built-in model).
+   Only uniform scales below non-uniform parents are compensated, so knees and hips do not
+   shear when she walks. Feet are put back at the original height afterwards, so the
+   ground-snapping (ankleRest) still lands her on the sand. */
+function shapeVRM(v){
+ if(!v||v.isBuiltIn||!v.humanoid)return;
+ const H=n=>v.humanoid.getRawBoneNode(n);
+ const B={head:H('head'),hips:H('hips'),spine:H('spine'),chest:H('chest'),
+  lUL:H('leftUpperLeg'),rUL:H('rightUpperLeg'),lLL:H('leftLowerLeg'),rLL:H('rightLowerLeg'),lF:H('leftFoot'),rF:H('rightFoot')};
+ if(!B.head||!B.hips||!B.lUL||!B.lLL||!B.lF)return;
+ const bust=[];v.scene.traverse(o=>{if(/Bust1$/.test(o.name))bust.push(o)});
+ const all=[...Object.values(B).filter(Boolean),...bust];
+ all.forEach(b=>{if(!b.userData._rest)b.userData._rest={p:b.position.clone(),s:b.scale.clone()};b.position.copy(b.userData._rest.p);b.scale.copy(b.userData._rest.s)});
+ if(v.humanoid.resetNormalizedPose)v.humanoid.resetNormalizedPose();
+ v.scene.position.y=0;v.scene.scale.setScalar(1);
+ const par=v.scene.parent||v.scene,w=V();
+ const footY=()=>{v.update(0);v.scene.updateMatrixWorld(true);B.lF.getWorldPosition(w);par.worldToLocal(w);return w.y};
+ if(v.scene.userData._foot0===undefined)v.scene.userData._foot0=footY();
+ const cv=!!S.curveFit,bs=clamp(Number(S.bustScale)||1,.5,2.4);
+ const hipS=cv?V(1.06,1,1.05):V(1.02,1,1.02),waist=cv?V(.92,1,.95):V(.97,1,.98);
+ B.hips.scale.multiply(hipS);
+ if(B.spine&&B.chest){B.spine.scale.multiply(V(waist.x/hipS.x,1,waist.z/hipS.z));B.chest.scale.multiply(V(1/waist.x,1,1/waist.z))}
+ B.head.scale.multiplyScalar(1.1);
+ const T=cv?1.07:1.04,S2=1.03;
+ for(const[UL,LL,F]of[[B.lUL,B.lLL,B.lF],[B.rUL,B.rLL,B.rF]]){
+  if(!UL||!LL||!F)continue;
+  UL.scale.multiplyScalar(T);
+  LL.position.multiplyScalar(.93/T);LL.scale.multiplyScalar(S2/T);
+  F.position.multiplyScalar(.95/S2);F.scale.multiply(V(1/(S2*hipS.x),1/S2,1/(S2*hipS.z)));
+ }
+ bust.forEach(b=>b.scale.multiplyScalar(bs*(cv?1.22:1.05)));
+ v.scene.scale.setScalar(1.03);
+ v.scene.position.y=v.scene.userData._foot0-footY();
+ if(v.springBoneManager&&v.springBoneManager.setInitState)v.springBoneManager.setInitState();
+}
+function reshapeVRM(){
+ if(!vrm||vrm.isBuiltIn)return;
+ shapeVRM(vrm);const w=V();vrm.update(0);
+ vrm.humanoid.getRawBoneNode('hips').getWorldPosition(w);hipsRest=w.y-ch.position.y-yOff;
 }
 
 // Round-4 refine: fix VRM "eaten texture" look (pale face, faint features) at load time,
@@ -2527,6 +2573,7 @@ if($('#curveSeg'))$('#curveSeg').addEventListener('click',e=>{
  S.curveFit=b.dataset.cv==='on';
  syncOutfitUI();save();
  if(vrm&&vrm.isBuiltIn&&outfitCtx)applyOutfitToBuiltIn(outfitCtx,S.outfit);
+ reshapeVRM();
  toast(S.curveFit?'已開啟身材曲線強調':'已切換為自然版型');
 });
 if($('#bustSlider'))$('#bustSlider').addEventListener('input',e=>{
@@ -2535,6 +2582,7 @@ if($('#bustSlider'))$('#bustSlider').addEventListener('input',e=>{
  if($('#bustVal'))$('#bustVal').textContent=Math.round(val*100)+'%';
  save();
  if(vrm&&vrm.isBuiltIn&&outfitCtx)applyOutfitToBuiltIn(outfitCtx,S.outfit);
+ reshapeVRM();
 });
 if($('#bustMotionSlider'))$('#bustMotionSlider').addEventListener('input',e=>{
  const val=clamp(parseFloat(e.target.value),0,2);
