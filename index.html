@@ -1194,6 +1194,63 @@ let vrm=null,hipsRest=.85,ankleRest=.08,yOff=0,lieK=0,accMeshes=[],outfitCtx=nul
 const BONES=['hips','spine','chest','upperChest','neck','head','leftUpperArm','rightUpperArm','leftLowerArm','rightLowerArm','leftHand','rightHand','leftUpperLeg','rightUpperLeg','leftLowerLeg','rightLowerLeg','leftFoot','rightFoot'];
 const loader=new GLTFLoader();loader.register(p=>new VRMLoaderPlugin(p));
 
+// --- Round-12 strand chains for the long hair -------------------------------------------
+const _hv=[new THREE.Vector3(),new THREE.Vector3(),new THREE.Vector3(),new THREE.Vector3(),new THREE.Vector3()];
+const _hm=new THREE.Matrix4(),_hinv=new THREE.Matrix4(),_hn=new THREE.Vector3();
+function catmull(P,t,out){ // centripetal-free uniform Catmull-Rom through P at t in [0,1]
+ const n=P.length-1,f=Math.min(n-1e-6,Math.max(0,t*n)),i=Math.floor(f),u=f-i;
+ const p0=P[Math.max(0,i-1)],p1=P[i],p2=P[i+1],p3=P[Math.min(n,i+2)],u2=u*u,u3=u2*u;
+ out.set(0,0,0).addScaledVector(p0,-.5*u3+u2-.5*u).addScaledVector(p1,1.5*u3-2.5*u2+1)
+  .addScaledVector(p2,-1.5*u3+2*u2+.5*u).addScaledVector(p3,.5*u3-.5*u2);return out}
+function layRibbon(lk,P){ // P in head-local space
+ const pos=lk.m.geometry.attributes.position,a=pos.array,SEG=lk.SEG,[p,pn,tan,side,nrm]=_hv;
+ for(let i=0;i<=SEG;i++){
+  const u=i/SEG;catmull(P,u,p);catmull(P,Math.min(1,u+.02),pn);tan.subVectors(pn,p);
+  if(u>=.999){catmull(P,u-.02,pn);tan.subVectors(p,pn)}tan.normalize();
+  side.crossVectors(tan,lk.n);if(side.lengthSq()<1e-6)side.set(1,0,0);side.normalize();nrm.crossVectors(side,tan).normalize();
+  const taper=(0.5+0.5*Math.sin(Math.PI*Math.min(1,u*1.12)))*(1-Math.max(0,(u-.72)/.28)*.75),hw=lk.width/2*taper;
+  for(let k=-1;k<=1;k++){const o=(i*3+k+1)*3;
+   a[o]=p.x+side.x*k*hw+(k===0?nrm.x*.0045:0);a[o+1]=p.y+side.y*k*hw+(k===0?nrm.y*.0045:0);a[o+2]=p.z+side.z*k*hw+(k===0?nrm.z*.0045:0)}
+ }
+ pos.needsUpdate=true;lk.m.geometry.computeVertexNormals();
+}
+const _colS=[];for(let i=0;i<10;i++)_colS.push({c:new THREE.Vector3(),r:0});
+function hairSim(v,dt,lying){
+ const locks=v.scene.userData.hairLocks,head=v.scene.userData.hairHead;if(!locks||!head||!v.scene.userData.longHairGroup.visible)return;
+ ch.updateMatrixWorld(true);_hm.copy(head.matrixWorld);_hinv.copy(_hm).invert();
+ const sc=_hm.getMaxScaleOnAxis?_hm.getMaxScaleOnAxis():1;
+ // collision spheres from the skeleton (world)
+ const B=n=>v.humanoid.getRawBoneNode(n),cols=[];let ci=0;
+ const add=(bone,r,dx=0,dy=0,dz=0)=>{if(!bone)return;const s=_colS[ci++];s.c.set(dx,dy,dz).applyMatrix4(bone.matrixWorld);s.r=r;cols.push(s)};
+ add(head,.105,0,.075,0);add(B('neck'),.055);add(B('upperChest'),.125,0,.01,0);add(B('chest'),.122);add(B('spine'),.115);add(B('hips'),.13);
+ add(B('leftUpperArm'),.052);add(B('rightUpperArm'),.052);add(B('leftLowerArm'),.042);add(B('rightLowerArm'),.042);
+ const h=Math.min(.033,Math.max(.001,dt)),grav=-9.8*h*h,floor=lying?.84:groundY(ch.position)+.01;
+ const [tmp,rw]=_hv;
+ for(const lk of locks){
+  const P=lk.p,Q=lk.q,R=lk.rest,N=P.length;
+  tmp.copy(R[0]).applyMatrix4(_hm);
+  if(!lk.init||P[0].distanceToSquared(tmp)>.25){for(let i=0;i<N;i++){P[i].copy(R[i]).applyMatrix4(_hm);Q[i].copy(P[i])}lk.init=true}
+  for(let i=0;i<N;i++){
+   rw.copy(R[i]).applyMatrix4(_hm);
+   if(i<2){P[i].copy(rw);Q[i].copy(rw);continue}
+   const vx=(P[i].x-Q[i].x)*.9,vy=(P[i].y-Q[i].y)*.9,vz=(P[i].z-Q[i].z)*.9;Q[i].copy(P[i]);
+   P[i].x+=vx;P[i].y+=vy+grav;P[i].z+=vz;
+   const k=.10*(1-(i-2)/(N-1))+.015; // shape memory: strong near the scalp, loose at the tips
+   P[i].lerp(rw,k);
+  }
+  for(let it=0;it<3;it++){
+   for(let i=2;i<N;i++){
+    const L=lk.len[i]*sc;tmp.subVectors(P[i],P[i-1]);const d=tmp.length()||1e-6;P[i].copy(P[i-1]).addScaledVector(tmp,L/d);
+    for(const c of cols){tmp.subVectors(P[i],c.c);const dd=tmp.length(),rr=c.r*sc+.006;if(dd<rr&&dd>1e-6)P[i].addScaledVector(tmp,(rr-dd)/dd)}
+    if(P[i].y<floor)P[i].y=floor;
+   }
+  }
+  // back to head-local for the mesh
+  const loc=lk._loc||(lk._loc=P.map(()=>new THREE.Vector3()));
+  for(let i=0;i<N;i++)loc[i].copy(P[i]).applyMatrix4(_hinv);
+  layRibbon(lk,loc);
+ }
+}
 function attachAccessories(v){
  accMeshes=[];
  // Round-2 refine: procedural long straight black hair + pink hibiscus for the VRM model,
@@ -1259,8 +1316,8 @@ function attachAccessories(v){
     // alpha feather on both edges + tip so ribbons end like hair, not cut card
     x.globalCompositeOperation='destination-in';
     const eg=x.createLinearGradient(0,0,256,0);
-    eg.addColorStop(0,'rgba(0,0,0,0)');eg.addColorStop(.30,'rgba(0,0,0,1)');
-    eg.addColorStop(.70,'rgba(0,0,0,1)');eg.addColorStop(1,'rgba(0,0,0,0)');
+    eg.addColorStop(0,'rgba(0,0,0,0)');eg.addColorStop(.16,'rgba(0,0,0,1)');
+    eg.addColorStop(.84,'rgba(0,0,0,1)');eg.addColorStop(1,'rgba(0,0,0,0)');
     x.fillStyle=eg;x.fillRect(0,0,256,512);
     const tg=x.createLinearGradient(0,0,0,512);
     tg.addColorStop(0,'rgba(0,0,0,1)');tg.addColorStop(.86,'rgba(0,0,0,1)');tg.addColorStop(1,'rgba(0,0,0,0)');
@@ -1271,34 +1328,29 @@ function attachAccessories(v){
    // highlight stretches across the strands like a real hair sheen band)
    const strand=(c,rough)=>{const m=new THREE.MeshPhysicalMaterial({map:hairTex,color:c,roughness:rough,metalness:0,side:THREE.DoubleSide,alphaTest:.07,
     specularIntensity:.4,specularColor:new THREE.Color(.8,.82,.95),sheen:.15,sheenRoughness:.4,sheenColor:new THREE.Color(.3,.32,.42),envMapIntensity:.25});charShader(m,false);return m};
-   const hairMat=strand(0xf2f3f8,.5),hairMat2=strand(0xc9cede,.54),hairMatDark=strand(0x8b92a8,.58);
+   const hairMat=strand(0xdfe5f6,.5),hairMat2=strand(0xbcc4dc,.54),hairMatDark=strand(0x7e87a2,.58);
    const g=new THREE.Group();g.name='LongHairGroup';
    const sway=[];
-   // tapered ribbon lock along a curve; pivot at the root so it can sway
+   // Round-12 hair physics (Kevin: "頭髮怪怪的"): the locks used to be rigid cards glued to the
+   // head bone, so waist-length hair swung through her back and shoulders whenever she turned
+   // her head, bowed, sat or lay down, and stood out stiffly when she walked. Each lock is now
+   // a strand chain: the two root points ride the head, the rest fall under gravity with a
+   // gentle pull back to the styled shape, and are pushed out of spheres on her head, neck,
+   // back and arms (and the pillow when she sleeps). The ribbon mesh is re-laid every frame.
+   const locks=[];
    const ribbon=(pts,width,mat,normal,phase=0,amp=.012)=>{
     const curve=new THREE.CatmullRomCurve3(pts.map(p=>new THREE.Vector3(...p)));
-    const SEG=20,verts=[],uvs=[],inds=[];
-    const pivot=curve.getPoint(0),nHint=new THREE.Vector3(...normal);
-    for(let i=0;i<=SEG;i++){
-     const u=i/SEG,p=curve.getPoint(u),tan=curve.getTangent(u);
-     let side=new THREE.Vector3().crossVectors(tan,nHint);
-     if(side.lengthSq()<1e-6)side.set(1,0,0);side.normalize();
-     const nrm=new THREE.Vector3().crossVectors(side,tan).normalize();
-     const taper=(0.5+0.5*Math.sin(Math.PI*Math.min(1,u*1.12)))*(1-Math.max(0,(u-.72)/.28)*.80);
-     const hw=width/2*taper;
-     for(const k of[-1,0,1]){
-      const q=p.clone().addScaledVector(side,k*hw).addScaledVector(nrm,k===0?.0045:0).sub(pivot);
-      verts.push(q.x,q.y,q.z);uvs.push((k+1)/2,u);
-     }
-     if(i<SEG){const a=i*3;inds.push(a,a+3,a+1,a+1,a+3,a+4,a+1,a+4,a+2,a+2,a+4,a+5)}
-    }
-    const geo=new THREE.BufferGeometry();
-    geo.setAttribute('position',new THREE.Float32BufferAttribute(verts,3));
-    geo.setAttribute('uv',new THREE.Float32BufferAttribute(uvs,2));
-    geo.setIndex(inds);geo.computeVertexNormals();
-    const m=new THREE.Mesh(geo,mat);
-    m.position.copy(pivot);m.castShadow=true;m.frustumCulled=false;
-    g.add(m);sway.push({m,phase,amp});return m;
+    const NP=7,rest=[];for(let i=0;i<NP;i++)rest.push(curve.getPoint(i/(NP-1)));
+    const len=[0];for(let i=1;i<NP;i++)len.push(rest[i].distanceTo(rest[i-1]));
+    const SEG=18,geo=new THREE.BufferGeometry(),inds=[],uvs=[];
+    for(let i=0;i<=SEG;i++){for(const k of[-1,0,1])uvs.push((k+1)/2,i/SEG);
+     if(i<SEG){const a=i*3;inds.push(a,a+3,a+1,a+1,a+3,a+4,a+1,a+4,a+2,a+2,a+4,a+5)}}
+    geo.setAttribute('position',new THREE.Float32BufferAttribute(new Float32Array((SEG+1)*9),3));
+    geo.setAttribute('uv',new THREE.Float32BufferAttribute(uvs,2));geo.setIndex(inds);
+    const m=new THREE.Mesh(geo,mat);m.castShadow=true;m.frustumCulled=false;g.add(m);
+    const lk={m,rest,len,width:width*1.3,n:new THREE.Vector3(...normal).normalize(),SEG,
+     p:rest.map(()=>new THREE.Vector3()),q:rest.map(()=>new THREE.Vector3()),init:false};
+    layRibbon(lk,rest);locks.push(lk);return m;
    };
    const jit=[0,.014,-.01,.008,-.016,.005,-.006,.011];
    // back hair: fine ribbons inside shoulder width, waist length, uneven tips
@@ -1338,7 +1390,7 @@ function attachAccessories(v){
       .019,(i%2)?hairMat2:hairMat,[side*.35,0,-1],side*(3+i*.7),.013);
     }
    }
-   v.scene.userData.hairSway=sway;
+   v.scene.userData.hairLocks=locks;v.scene.userData.hairHead=head;
    head.add(g);
    v.scene.userData.longHairGroup=g;
    // pink hibiscus by the ear on the viewer's left (bone-local +x after VRM0 flip), petals facing front-outward
@@ -3014,18 +3066,13 @@ function loop(){
     camera.position.z+Math.cos(t*.37)*ga*.6);
    vrm.lookAt.target=gazeObj}}
   vrm.update(dt);
-  // Round-11: gentle hair sway (roots pivot on the head bone; a touch more
-  // while walking) so the long locks do not move as one rigid shell
-  const hairSway=vrm.scene&&vrm.scene.userData.hairSway;
-  if(hairSway){const walkAmp=pname==='walk'?2.4:1;
-   for(const s of hairSway){s.m.rotation.x=Math.sin(t*1.35+s.phase)*s.amp*walkAmp;
-    s.m.rotation.z=Math.cos(t*1.1+s.phase*1.3)*s.amp*.7*walkAmp}}
   let err=0;
   if(act.stage!=='go'&&(lying||['sit','eat','dangle'].includes(pname))&&act.pl&&act.pl.mode==='hips'){vrm.humanoid.getRawBoneNode('hips').getWorldPosition(w);err=act.pl.hy-w.y}
   else{vrm.humanoid.getRawBoneNode('leftFoot').getWorldPosition(w);vrm.humanoid.getRawBoneNode('rightFoot').getWorldPosition(w2);err=groundY(ch.position)+ankleRest-Math.min(w.y,w2.y)}
   yOff+=err*Math.min(1,dt*14);
   let bounce=0;if(react&&react.k==='jump'){const p=(now-react.t0)/1000;bounce=p<1.4?Math.max(0,Math.sin(p*PI*2.8))*.22:0}
   body.position.y=yOff+bounce;
+  if(vrm.scene&&vrm.scene.userData.hairLocks)hairSim(vrm,dt,lying);
   blob.position.set(ch.position.x,groundY(ch.position)+.02,ch.position.z);
   if(bub.text&&now<bub.until){if(!bub.think&&frame%2===0)bub.shown=Math.min(bub.text.length,bub.shown+1);
    vrm.humanoid.getRawBoneNode('head').getWorldPosition(w);w.y+=.42;w.project(camera);
