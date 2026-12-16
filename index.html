@@ -143,6 +143,7 @@ button:focus-visible,input:focus-visible{outline:3px solid var(--accent);outline
   <div class="row"><label>時間速度</label><div class="seg" id="spd"><button data-s="1">1 倍</button><button data-s="3">3 倍</button><button data-s="10">10 倍</button></div><div class="hint">1 倍時，遊戲裡一天約 8 分鐘。</div></div>
   <div class="row"><label for="rn">她的名字</label><input id="rn" type="text" maxlength="8"></div>
   <div class="row"><label>人物質感</label><div class="seg" id="look"><button data-l="real">半寫實（皮膚透光、真實光影）</button><button data-l="toon">動漫卡通（原版）</button></div><div class="hint">只影響 VRM 角色，立即切換。</div></div>
+  <div class="row"><label>髮型</label><div class="seg" id="hairsty"><button data-h="long">及腰長直髮</button><button data-h="bob">原本的短髮（有瀏海）</button></div></div>
   <div class="row"><label>角色模型來源</label><div class="seg" id="mdl"><button data-m="vrm">girl-xiaoyou.vrm（專屬 VRM）</button><button data-m="vrm2">girl.vrm</button><button data-m="builtin">內建 3D 小悠（備援）</button></div><div class="hint">預設優先載入 girl-xiaoyou.vrm；若本機直接開啟受限，會自動無縫切換為內建 3D 小悠。</div></div>
   <div class="row"><label>3D 專屬飾品（內建模式）</label><div class="seg" id="acc"><button data-acc="on">顯示草帽、花飾與斜背包</button><button data-acc="off">隱藏</button></div><div class="hint">僅在內建 3D 小悠模式下控制草帽花飾與斜背包顯示狀態。</div></div>
   <div class="row"><label>換成你的角色 (.vrm)</label><input id="up" type="file" accept=".vrm"><div class="hint">可手動上傳任意 VRoid Studio 匯出的 .vrm 檔。只在這次開啟時有效，重新整理會恢復設定模式。</div></div>
@@ -1194,6 +1195,16 @@ let vrm=null,hipsRest=.85,ankleRest=.08,yOff=0,lieK=0,accMeshes=[],outfitCtx=nul
 const BONES=['hips','spine','chest','upperChest','neck','head','leftUpperArm','rightUpperArm','leftLowerArm','rightLowerArm','leftHand','rightHand','leftUpperLeg','rightUpperLeg','leftLowerLeg','rightLowerLeg','leftFoot','rightFoot'];
 const loader=new GLTFLoader();loader.register(p=>new VRMLoaderPlugin(p));
 
+// Round-12: 髮型 setting. 'long' = waist-length straight hair (scalp cap without bangs +
+// physics locks); 'bob' = the VRoid model's own hairstyle, untouched, with its bangs.
+function setHairStyleOn(v,style){
+ if(!v||v.isBuiltIn)return;const long=style!=='bob';
+ v.scene.traverse(o=>{const g=o.isMesh&&o.geometry;if(!g||!g.userData._idxOrig)return;
+  const arr=long?g.userData._idxLong:g.userData._idxOrig,grs=long?g.userData._grpLong:g.userData._grpOrig;
+  g.setIndex(Array.from(arr));g.clearGroups();for(const gr of grs)g.addGroup(gr.start,gr.count,gr.materialIndex||0)});
+ if(v.scene.userData.longHairGroup){v.scene.userData.longHairGroup.visible=long;
+  for(const lk of v.scene.userData.hairLocks||[])lk.init=false}
+}
 // --- Round-12 strand chains for the long hair -------------------------------------------
 const _hv=[new THREE.Vector3(),new THREE.Vector3(),new THREE.Vector3(),new THREE.Vector3(),new THREE.Vector3()];
 const _hm=new THREE.Matrix4(),_hinv=new THREE.Matrix4(),_hn=new THREE.Vector3();
@@ -1214,7 +1225,7 @@ function layRibbon(lk,P){ // P in head-local space
  }
  pos.needsUpdate=true;lk.m.geometry.computeVertexNormals();
 }
-const _colS=[];for(let i=0;i<10;i++)_colS.push({c:new THREE.Vector3(),r:0});
+const _colS=[];for(let i=0;i<16;i++)_colS.push({c:new THREE.Vector3(),r:0});
 function hairSim(v,dt,lying){
  const locks=v.scene.userData.hairLocks,head=v.scene.userData.hairHead;if(!locks||!head||!v.scene.userData.longHairGroup.visible)return;
  ch.updateMatrixWorld(true);_hm.copy(head.matrixWorld);_hinv.copy(_hm).invert();
@@ -1222,7 +1233,7 @@ function hairSim(v,dt,lying){
  // collision spheres from the skeleton (world)
  const B=n=>v.humanoid.getRawBoneNode(n),cols=[];let ci=0;
  const add=(bone,r,dx=0,dy=0,dz=0)=>{if(!bone)return;const s=_colS[ci++];s.c.set(dx,dy,dz).applyMatrix4(bone.matrixWorld);s.r=r;cols.push(s)};
- add(head,.105,0,.075,0);add(B('neck'),.055);add(B('upperChest'),.125,0,.01,0);add(B('chest'),.122);add(B('spine'),.115);add(B('hips'),.13);
+ add(head,.105,0,.075,0);add(head,.085,0,.06,-.045);add(B('neck'),.055);add(B('upperChest'),.125,0,.01,0);add(B('chest'),.122);add(B('spine'),.115);add(B('hips'),.13);
  add(B('leftUpperArm'),.052);add(B('rightUpperArm'),.052);add(B('leftLowerArm'),.042);add(B('rightLowerArm'),.042);
  const h=Math.min(.033,Math.max(.001,dt)),grav=-9.8*h*h,floor=lying?.84:groundY(ch.position)+.01;
  const [tmp,rw]=_hv;
@@ -1235,7 +1246,7 @@ function hairSim(v,dt,lying){
    if(i<2){P[i].copy(rw);Q[i].copy(rw);continue}
    const vx=(P[i].x-Q[i].x)*.9,vy=(P[i].y-Q[i].y)*.9,vz=(P[i].z-Q[i].z)*.9;Q[i].copy(P[i]);
    P[i].x+=vx;P[i].y+=vy+grav;P[i].z+=vz;
-   const k=.10*(1-(i-2)/(N-1))+.015; // shape memory: strong near the scalp, loose at the tips
+   const k=Math.max(lk.stiff,.10*(1-(i-2)/(N-1))+.015); // shape memory: strong near the scalp, loose at the tips
    P[i].lerp(rw,k);
   }
   for(let it=0;it<3;it++){
@@ -1292,8 +1303,10 @@ function attachAccessories(v){
      }
      if(out.length>start)newGroups.push({start,count:out.length-start,materialIndex:gr.materialIndex||0});
     }
+    geo.userData._idxOrig=idx.array.slice();geo.userData._grpOrig=groups.map(g=>({...g}));
     geo.setIndex(out);geo.clearGroups();
     for(const gr of newGroups)geo.addGroup(gr.start,gr.count,gr.materialIndex);
+    geo.userData._idxLong=geo.index.array.slice();geo.userData._grpLong=newGroups;
     geo.userData._round11=true;
    });
    const hairTex=(()=>{const c=document.createElement('canvas');c.width=256;c.height=512;const x=c.getContext('2d');
@@ -1348,7 +1361,9 @@ function attachAccessories(v){
     geo.setAttribute('position',new THREE.Float32BufferAttribute(new Float32Array((SEG+1)*9),3));
     geo.setAttribute('uv',new THREE.Float32BufferAttribute(uvs,2));geo.setIndex(inds);
     const m=new THREE.Mesh(geo,mat);m.castShadow=true;m.frustumCulled=false;g.add(m);
-    const lk={m,rest,len,width:width*1.3,n:new THREE.Vector3(...normal).normalize(),SEG,
+    // locks rooted in front of the ears (centre-part sweeps, cheek locks) are styled: they
+    // keep their shape and only breathe; the side and back locks hang under gravity
+    const lk={m,rest,len,width:width*1.3,n:new THREE.Vector3(...normal).normalize(),SEG,stiff:rest[0].z<-.03?.55:0,
      p:rest.map(()=>new THREE.Vector3()),q:rest.map(()=>new THREE.Vector3()),init:false};
     layRibbon(lk,rest);locks.push(lk);return m;
    };
@@ -1654,7 +1669,7 @@ function applyOutfitToVRM(v, outfitId){
   if(isCoat)o.visible=!S.coatOff;
  });
  // long hair stays in every outfit (it is her hair); hibiscus shows only without the straw hat
- if(v.scene.userData.longHairGroup)v.scene.userData.longHairGroup.visible=true;
+ setHairStyleOn(v,S.hairStyle||'long');
  if(v.scene.userData.hibiscusGroup)v.scene.userData.hibiscusGroup.visible=!p[3]&&S.acc!==false;
  applyOutfit3D(v,outfitId);
 }
@@ -2858,6 +2873,8 @@ accEl.addEventListener('click',e=>{const b=e.target.closest('button');if(b){S.ac
 
 const lookEl=$('#look');function syncLookUI(){lookEl.querySelectorAll('button').forEach(b=>b.classList.toggle('on',b.dataset.l===(S.look||'real')))}syncLookUI();
 lookEl.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;S.look=b.dataset.l;save();syncLookUI();if(vrm)setLookOn(vrm,S.look);toast(S.look==='toon'?'已切回動漫卡通質感。':'已切換為半寫實質感。')});
+const hairEl=$('#hairsty');function syncHairUI(){hairEl.querySelectorAll('button').forEach(b=>b.classList.toggle('on',b.dataset.h===(S.hairStyle||'long')))}syncHairUI();
+hairEl.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;S.hairStyle=b.dataset.h;save();syncHairUI();if(vrm)setHairStyleOn(vrm,S.hairStyle);toast(S.hairStyle==='bob'?'換成原本的短髮。':'換成及腰長直髮。')});
 const mdlEl=$('#mdl');function syncMdlUI(){mdlEl.querySelectorAll('button').forEach(b=>b.classList.toggle('on',b.dataset.m===S.modelMode))}syncMdlUI();
 mdlEl.addEventListener('click',async e=>{
  const b=e.target.closest('button');if(!b)return;
@@ -3122,7 +3139,7 @@ const pg=$('#pg i'),pgt=$('#pgt');
 })();
 
 if(TEST){window.__x={scene,water,sky,skyGain,renderer,bloom,composer,hemi,sun};window.__g={log:[],hand:()=>{const o={};for(const b of['leftHand','rightHand','leftLowerArm','rightLowerArm','hips']){const p=V();vrm.humanoid.getRawBoneNode(b).getWorldPosition(p);ch.worldToLocal(p);o[b]=p.toArray().map(v=>+v.toFixed(2))}return JSON.stringify(o)},S,PL,A,start,setAct:(k,stage)=>{start(k,{quiet:true});if(PL[A[k].pl]){const p=PL[A[k].pl];ch.position.copy(p.pos);ch.rotation.y=p.h;act.path=[];act.stage='do';act.until=1e9}else{act.path=[];act.stage='do';act.until=1e9}},
- step:(n,dt=1/30)=>{for(let i=0;i<n;i++){clock.getDelta=()=>dt;clock.elapsedTime+=dt;loop()}},cam:(p,tg)=>{camera.position.set(...p);controls.target.set(...tg);controls.update()},get act(){return act},ch,controls,camera,focusXiaoyou,get follow(){return follow},react:(k)=>doReact(k,'happy',99999),speak,get micro(){return micro&&micro.k},clearMicro:()=>{micro=null;microNext=1e9},look:(l)=>{S.look=l;setLookOn(vrm,l)},outfit:(id)=>{S.outfit=id;applyOutfitToVRM(vrm,id)},forceMicro:(k)=>{micro={k,t0:clock.elapsedTime,dur:3};microNext=1e9}}}
+ step:(n,dt=1/30)=>{for(let i=0;i<n;i++){clock.getDelta=()=>dt;clock.elapsedTime+=dt;loop()}},cam:(p,tg)=>{camera.position.set(...p);controls.target.set(...tg);controls.update()},get act(){return act},ch,controls,camera,focusXiaoyou,get follow(){return follow},react:(k)=>doReact(k,'happy',99999),speak,get micro(){return micro&&micro.k},clearMicro:()=>{micro=null;microNext=1e9},look:(l)=>{S.look=l;setLookOn(vrm,l)},hair:(h)=>{S.hairStyle=h;setHairStyleOn(vrm,h)},outfit:(id)=>{S.outfit=id;applyOutfitToVRM(vrm,id)},forceMicro:(k)=>{micro={k,t0:clock.elapsedTime,dur:3};microNext=1e9}}}
 else requestAnimationFrame(loop);
 </script>
 </body>
