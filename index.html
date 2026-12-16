@@ -1165,7 +1165,7 @@ function randSpot(){for(let i=0;i<30;i++){const a=R()*PI*2,r=2+R()*6.5,p=V(Math.
 
 /* ---------- places & activities ---------- */
 const PL={
- bed:{via:V(-5.9,0,-4.4),pos:V(-5.95,0,-5.6),h:PI/2,mode:'hips',hy:.66,lie:true},
+ bed:{via:V(-5.9,0,-4.4),pos:V(-5.95,0,-5.6),h:PI/2,mode:'hips',hy:.77,lie:true},
  table:{via:V(4.6,0,-.9),pos:V(4.6,0,-1.7),h:PI,mode:'hips',hy:.54},
  bench:{via:V(1.5,0,5.3),pos:V(1.5,0,6.12),h:0,mode:'hips',hy:.54},
  fire:{via:V(-2.6,0,4.7),pos:V(-2.6,0,3.86),h:PI,mode:'hips',hy:.5},
@@ -2091,7 +2091,7 @@ function shapeVRM(v){
   LL.position.multiplyScalar(.93/T);LL.scale.multiplyScalar(S2/T);
   F.position.multiplyScalar(.95/S2);F.scale.multiply(V(1/(S2*hipS.x),1/S2,1/(S2*hipS.z)));
  }
- bust.forEach(b=>b.scale.multiplyScalar(bs*(cv?1.22:1.05)));
+ bust.forEach(b=>b.scale.multiplyScalar(bs*(cv?1.45:1.15)));
  v.scene.scale.setScalar(1.03);
  v.scene.position.y=v.scene.userData._foot0-footY();
  if(v.springBoneManager&&v.springBoneManager.setInitState)v.springBoneManager.setInitState();
@@ -2393,7 +2393,9 @@ function pose(name,t,ph){
   case 'sleep':r.leftUpperArm=[0,0,-1.38];r.rightUpperArm=[0,0,1.38];
    r.leftUpperLeg=[-.08,0,.03];r.rightUpperLeg=[-.05,0,-.02];
    r.leftLowerLeg=[.14,0,0];r.rightLowerLeg=[.10,0,0];
-   r.head=[0,.35,0];r.chest=[Math.sin(t*1.1)*.025*bm,0,0];r.upperChest=[Math.sin(t*1.1)*.015*bm,0,0];
+   // Round-12: she used to lie 10 cm inside the mattress with her head sunk in the pillow;
+   // hips now rest on the mattress (bed hy .77) and the upper back curls up onto the pillow
+   r.spine=[.06,0,0];r.chest=[.12+Math.sin(t*1.1)*.025*bm,0,0];r.upperChest=[.12+Math.sin(t*1.1)*.015*bm,0,0];r.neck=[.18,0,0];r.head=[.08,.35,0];
    r.leftLowerArm=[0,-.3,0];r.rightLowerArm=[0,.3,0];r._curl=.38;break;
   case 'dance':{const s=Math.sin(t*4),a=Math.abs(Math.sin(t*4));
    r.leftUpperArm=[0,0,-.3+.8*s];r.rightUpperArm=[0,0,.3+.8*s];
@@ -2806,7 +2808,7 @@ function loop(){
   if(faceCam){const dx=camera.position.x-ch.position.x,dz=camera.position.z-ch.position.z;let df=Math.atan2(dx,dz)-ch.rotation.y;df=Math.atan2(Math.sin(df),Math.cos(df));ch.rotation.y+=df*Math.min(1,dt*5)}
   if(act.k==='dance'&&act.stage==='do')ch.rotation.y+=dt*.9;
   const lying=pname==='sleep';
-  blanket.position.set(lying?-6.38:-6.05,lying?.78:.6,-5.6);blanket.scale.set(lying?1.8:1,lying?.6:1,1);
+  blanket.position.set(lying?-6.38:-6.05,lying?.9:.6,-5.6);blanket.scale.set(lying?1.8:1,lying?.6:1,1);
   const r=pose(pname,t,walkPh);
   if(react&&!lying)overlay(r,react.k,t);
   if(!lying&&pname!=='walk'&&pname!=='dance'){ch.updateMatrixWorld();camLocal.copy(camera.position);ch.worldToLocal(camLocal);const yaw=clamp(Math.atan2(camLocal.x,camLocal.z),-1.1,1.1);
