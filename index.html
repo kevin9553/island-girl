@@ -1139,16 +1139,26 @@ const inHut=p=>p.x>-8.3&&p.x<-3.7&&p.z>-6.5&&p.z<-2.5;
 const onPier=p=>p.x>2.8&&p.x<4.2&&p.z>10.6&&p.z<15.1;
 const groundY=p=>inHut(p)?.15:onPier(p)?.05:0;
 const DOOR=V(-5.9,0,-.9),PIERB=V(3.5,0,10.3);
-const OB=[{c:V(-6,0,-4.5),r:3.4},{c:V(4.6,0,-2.4),r:1.1},{c:fireP,r:1.0},{c:V(1.5,0,6.1),r:1.0},{c:V(-2.6,0,3.8),r:.8},...palms.map(([x,z])=>({c:V(x,0,z),r:.6}))];
+const OB=[...[[-9.8,-3,.52],[9.5,1,.42],[-6.5,9,.62],[6.8,-8,.48],[10.2,-4,.38]].map(([x,z,r])=>({c:V(x,0,z),r:r+.35})),{c:V(-6,0,-4.5),r:3.4},{c:V(4.6,0,-2.4),r:1.1},{c:fireP,r:1.0},{c:V(1.5,0,6.1),r:1.0},{c:V(-2.6,0,3.8),r:.8},...palms.map(([x,z,lean])=>({c:V(x,0,z),r:.6+lean*1.3}))];
 function hits(a,b,o){const ab=b.clone().sub(a),t=clamp(o.c.clone().sub(a).dot(ab)/Math.max(ab.lengthSq(),1e-6),0,1);const p=a.clone().addScaledVector(ab,t);return p.distanceTo(o.c)<o.r?p:null}
 function plan(a,b,d=0){
- if(d>5)return[b.clone()];
+ if(d>8)return[b.clone()];
  const ia=inHut(a),ib=inHut(b);
  if(ia&&!ib)return[DOOR.clone(),...plan(DOOR,b,d+1)];
  if(!ia&&ib)return[...plan(a,DOOR,d+1),b.clone()];
  if(ia&&ib)return[b.clone()];
  const pa=onPier(a),pb=onPier(b);if(pa&&!pb)return[PIERB.clone(),...plan(PIERB,b,d+1)];
- for(const o of OB){if(a.distanceTo(o.c)<o.r||b.distanceTo(o.c)<o.r)continue;const p=hits(a,b,o);if(p){let dir=p.clone().sub(o.c).setY(0);if(dir.lengthSq()<1e-4)dir=V(-(b.z-a.z),0,b.x-a.x);dir.normalize();const w=o.c.clone().addScaledVector(dir,o.r+.5);return[...plan(a,w,d+1),...plan(w,b,d+1)]}}
+ /* Round-12 nav fix (Kevin: she kept walking through walls / trees / the bed):
+    an obstacle used to be ignored completely whenever the start OR end point sat
+    inside its circle (true every time she got up from the table, bench, campfire
+    log...), so she cut straight through it. Now: a start inside a circle first steps
+    radially out of it; an end inside a circle only shrinks that circle to the end
+    point instead of switching it off; detours recurse deeper. */
+ for(const o of OB){
+  const db=b.distanceTo(o.c);let r=o.r;if(db<r)r=db-.05;if(r<.15)continue;
+  const da=a.distanceTo(o.c);
+  if(da<r){let dir=a.clone().sub(o.c).setY(0);if(dir.lengthSq()<1e-4)dir=b.clone().sub(o.c).setY(0);dir.normalize();const e=o.c.clone().addScaledVector(dir,r+.2);if(inHut(e))continue;return[e,...plan(e,b,d+1)]}
+  const p=hits(a,b,{c:o.c,r});if(p){let dir=p.clone().sub(o.c).setY(0);if(dir.lengthSq()<1e-4)dir=V(-(b.z-a.z),0,b.x-a.x);dir.normalize();const w=o.c.clone().addScaledVector(dir,r+.5);return[...plan(a,w,d+1),...plan(w,b,d+1)]}}
  return[b.clone()];
 }
 function randSpot(){for(let i=0;i<30;i++){const a=R()*PI*2,r=2+R()*6.5,p=V(Math.cos(a)*r,0,Math.sin(a)*r);if(!OB.some(o=>p.distanceTo(o.c)<o.r+.3))return p}return V(0,0,2)}
@@ -2362,8 +2372,8 @@ function pose(name,t,ph){
    r.head=[r.head[0]-.14*e,r.head[1],r.head[2]];r._curl=.3-.22*e;
   }else if(m.k==='foot'){ // seated foot swing, one leg then settles
    const s=Math.sin(m.p*Math.PI*4)*e;
-   r.rightLowerLeg=[r.rightLowerLeg[0]+s*.22,0,0];
-   r.rightFoot=[r.rightFoot[0]+s*.3,0,0];
+   r.rightLowerLeg=[(r.rightLowerLeg?r.rightLowerLeg[0]:0)+s*.22,0,0];
+   r.rightFoot=[(r.rightFoot?r.rightFoot[0]:0)+s*.3,0,0];
    r.head=[r.head[0]+.04*e,r.head[1]+.08*e,r.head[2]];
   }else if(m.k==='look'){ // glance to one side and back
    r.head=[r.head[0]+.03*e,r.head[1]+.55*e,r.head[2]+.06*e];
@@ -2409,12 +2419,21 @@ function applyPose(r,k){const f=(vrm.meta&&vrm.meta.metaVersion==='0')?-1:1;
 let act={k:'idle',stage:'do',path:[],until:T()+5,pl:null},react=null,walkPh=0,lastAct='idle';
 const ex={happy:0,sad:0,angry:0,surprised:0,relaxed:0},exT={...ex};let emo=null,blinkT=2,blinkV=0;
 function start(k,opts={}){
- const d=A[k];if(window.__g)__g.log.push(k+'@'+Math.floor(S.min/60)+':'+Math.floor(S.min%60));lastAct=act.k;act={k,stage:'go',path:[],until:0,pl:d.pl?PL[d.pl]:null,target:null,t0:performance.now()};
+ const d=A[k];if(window.__g)__g.log.push(k+'@'+Math.floor(S.min/60)+':'+Math.floor(S.min%60));lastAct=act.k;
+ const prevPl=act&&act.pl&&act.stage!=='go'&&ch.position.distanceTo(act.pl.pos)<.9?act.pl:null;
+ act={k,stage:'go',path:[],until:0,pl:d.pl?PL[d.pl]:null,target:null,t0:performance.now()};
  const from=ch.position.clone().setY(0);
  if(act.pl){act.path=plan(from,act.pl.via.clone());if(act.pl.walkIn)act.path.push(act.pl.pos.clone().add(V(0,0,-.05)))}
  else if(k==='stroll'){act.path=plan(from,randSpot())}
  else if(k==='visit'){const c=camera.position.clone().setY(0),dir=c.clone().sub(from);const tg=c.clone().setLength(Math.min(c.length(),7.6));if(tg.distanceTo(c)<1.5)tg.addScaledVector(dir.normalize(),-1.5);act.path=plan(from,inHut(tg)?randSpot():tg)}
  else act.stage='do';
+ // stand up the way she sat down: back out to the place's approach point, then go on
+ if(prevPl&&act.stage==='do'&&!act.pl&&!seated()){act.stage='go';act.path=[prevPl.via.clone()]}
+ else if(prevPl&&act.stage==='go'&&prevPl!==act.pl){
+  const exit=prevPl.walkIn?[prevPl.via.clone()]:[prevPl.via.clone()];
+  const dest=act.path.length?act.path[act.path.length-1]:null;
+  if(dest){act.path=[...exit,...plan(prevPl.via.clone(),act.pl?act.pl.via.clone():dest)];if(act.pl&&act.pl.walkIn)act.path.push(act.pl.pos.clone().add(V(0,0,-.05)))}
+ }
  if(act.stage==='do')act.until=T()+dur(d);
  if(k==='sleep')S.lastSleep=T();
  if(!opts.quiet)think(pick(d.say));
