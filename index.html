@@ -142,6 +142,7 @@ button:focus-visible,input:focus-visible{outline:3px solid var(--accent);outline
   <div class="row"><label>畫質</label><div class="seg" id="gfx"><button data-g="high">寫實（高畫質）</button><button data-g="low">省電（手機建議）</button></div><div class="hint">切換後會重新整理頁面。手機預設為省電模式。</div></div>
   <div class="row"><label>時間速度</label><div class="seg" id="spd"><button data-s="1">1 倍</button><button data-s="3">3 倍</button><button data-s="10">10 倍</button></div><div class="hint">1 倍時，遊戲裡一天約 8 分鐘。</div></div>
   <div class="row"><label for="rn">她的名字</label><input id="rn" type="text" maxlength="8"></div>
+  <div class="row"><label>人物質感</label><div class="seg" id="look"><button data-l="real">半寫實（皮膚透光、真實光影）</button><button data-l="toon">動漫卡通（原版）</button></div><div class="hint">只影響 VRM 角色，立即切換。</div></div>
   <div class="row"><label>角色模型來源</label><div class="seg" id="mdl"><button data-m="vrm">girl-xiaoyou.vrm（專屬 VRM）</button><button data-m="vrm2">girl.vrm</button><button data-m="builtin">內建 3D 小悠（備援）</button></div><div class="hint">預設優先載入 girl-xiaoyou.vrm；若本機直接開啟受限，會自動無縫切換為內建 3D 小悠。</div></div>
   <div class="row"><label>3D 專屬飾品（內建模式）</label><div class="seg" id="acc"><button data-acc="on">顯示草帽、花飾與斜背包</button><button data-acc="off">隱藏</button></div><div class="hint">僅在內建 3D 小悠模式下控制草帽花飾與斜背包顯示狀態。</div></div>
   <div class="row"><label>換成你的角色 (.vrm)</label><input id="up" type="file" accept=".vrm"><div class="hint">可手動上傳任意 VRoid Studio 匯出的 .vrm 檔。只在這次開啟時有效，重新整理會恢復設定模式。</div></div>
@@ -171,7 +172,7 @@ const TEST=location.hash==='#test';
 
 /* ---------- save ---------- */
 const KEY='island-girl-v2';
-const fresh=()=>({name:'小悠',day:1,min:8*60,hunger:70,energy:85,mood:60,aff:20,mem:[],chat:[],speed:1,flowerDay:0,lastEat:0,acc:true,modelMode:'vrm',outfit:'sunhat',curveFit:true,bustScale:1.0,bustMotion:1.0,coatOff:false,follow:true});
+const fresh=()=>({look:'real',name:'小悠',day:1,min:8*60,hunger:70,energy:85,mood:60,aff:20,mem:[],chat:[],speed:1,flowerDay:0,lastEat:0,acc:true,modelMode:'vrm',outfit:'sunhat',curveFit:true,bustScale:1.0,bustMotion:1.0,coatOff:false,follow:true});
 let S=fresh();
 try{const s=JSON.parse(localStorage.getItem(KEY)||'null');if(s&&typeof s.day==='number')S=Object.assign(fresh(),s)}catch(e){}
 const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}};
@@ -1256,9 +1257,11 @@ function attachAccessories(v){
     x.fillStyle=tg;x.fillRect(0,0,256,512);
     const t=new THREE.CanvasTexture(c);t.colorSpace=THREE.SRGBColorSpace;
     t.wrapS=t.wrapT=THREE.ClampToEdgeWrapping;t.anisotropy=4;return t})();
-   const hairMat=new THREE.MeshStandardMaterial({map:hairTex,color:0xf2f3f8,roughness:.42,metalness:.04,side:THREE.DoubleSide,alphaTest:.07});
-   const hairMat2=new THREE.MeshStandardMaterial({map:hairTex,color:0xc9cede,roughness:.47,metalness:.03,side:THREE.DoubleSide,alphaTest:.07});
-   const hairMatDark=new THREE.MeshStandardMaterial({map:hairTex,color:0x8b92a8,roughness:.52,metalness:.02,side:THREE.DoubleSide,alphaTest:.07});
+   // Round-12: anisotropic strand highlight (u runs across the ribbon, so the
+   // highlight stretches across the strands like a real hair sheen band)
+   const strand=(c,rough)=>{const m=new THREE.MeshPhysicalMaterial({map:hairTex,color:c,roughness:rough,metalness:0,side:THREE.DoubleSide,alphaTest:.07,
+    anisotropy:.75,specularIntensity:.55,specularColor:new THREE.Color(.8,.82,.95),sheen:.15,sheenRoughness:.4,sheenColor:new THREE.Color(.3,.32,.42),envMapIntensity:.25});charShader(m,false);return m};
+   const hairMat=strand(0xf2f3f8,.38),hairMat2=strand(0xc9cede,.42),hairMatDark=strand(0x8b92a8,.48);
    const g=new THREE.Group();g.name='LongHairGroup';
    const sway=[];
    // tapered ribbon lock along a curve; pivot at the root so it can sway
@@ -1566,7 +1569,8 @@ function applyOutfitToVRM(v, outfitId){
  const p=P[outfitId]||P.sunhat;const tmp=new THREE.Color();
  v.scene.traverse(o=>{
   if(!o.isMesh||!o.material)return;
-  const mats=Array.isArray(o.material)?o.material:[o.material];
+  const asArr=x=>x?(Array.isArray(x)?x:[x]):[];
+  const mats=o.userData._toonMats?[...asArr(o.userData._toonMats),...asArr(o.userData._realMats)]:asArr(o.material);
   let isHat=false,isCoat=false;
   for(const m of mats){
    if(!m)continue;const n=m.name||'';
@@ -2131,7 +2135,108 @@ function loadVRM(url,onp){return new Promise((res,rej)=>loader.load(url,g=>{
    }
   }
  });
+ realifyVRM(v);
  res(mountCharacter(v))},e=>onp&&e.total&&onp(e.loaded,e.total),rej))}
+
+/* Round-12 semi-real look (AI少女 style): Kevin wanted 小悠 to look real and refined.
+   The island is lit with PBR + sky IBL but she was still flat cel-shaded MToon with
+   black outlines, so she read as a sticker. Each MToon material gets a physical twin:
+   skin = wrapped per-channel diffuse (fake subsurface: red bleeds past the terminator,
+   ears/fingers glow when backlit) + soft sheen; eyes = clearcoat cornea that reflects
+   the sky; hair = anisotropic strand highlight; cloth = fabric sheen. Outlines off.
+   Both sets are kept on the mesh so Settings can switch 寫實 <-> 動漫 instantly. */
+const SKIN_LIGHT_CHUNK=THREE.ShaderChunk.lights_physical_pars_fragment.replace(
+ 'reflectedLight.directDiffuse += irradiance * BRDF_Lambert( material.diffuseColor );',
+ `float nlRaw=dot(geometryNormal,directLight.direction);
+ vec3 wrapW=vec3(.46,.22,.16);
+ vec3 sssNL=clamp((vec3(nlRaw)+wrapW)/(1.0+wrapW),0.0,1.0);
+ sssNL=mix(sssNL,sssNL*sssNL,.35);
+ float backLit=pow(clamp(dot(geometryViewDir,-directLight.direction),0.0,1.0),5.0)*(1.0-abs(nlRaw));
+ reflectedLight.directDiffuse+=directLight.color*(sssNL+backLit*vec3(.22,.06,.03))*BRDF_Lambert(material.diffuseColor);`);
+/* portrait fill: a soft light from the viewer's side that exists only in her shaders,
+   like a photographer's reflector, so her face never sinks into flat blue sky-ambient
+   when the sun is behind her; driven by daylight in the time-of-day update */
+const charFill={value:new THREE.Color(.5,.45,.42)},_fillTmp=new THREE.Color();
+function charShader(m,skin){
+ m.onBeforeCompile=s=>{
+  s.uniforms.uCharFill=charFill;
+  if(skin)s.fragmentShader=s.fragmentShader.replace('#include <lights_physical_pars_fragment>',SKIN_LIGHT_CHUNK);
+  s.fragmentShader=s.fragmentShader.replace('void main() {','uniform vec3 uCharFill;\nvoid main() {')
+   .replace('#include <lights_fragment_end>',`#include <lights_fragment_end>
+   {float fv=clamp(dot(geometryNormal,geometryViewDir)*.75+.25,0.0,1.0);
+    vec3 fillC=uCharFill*${skin?'vec3(1.12,.95,.86)':'vec3(1.0)'};
+    reflectedLight.indirectDiffuse+=fillC*fv*BRDF_Lambert(material.diffuseColor);
+    ${skin?'reflectedLight.indirectDiffuse*=vec3(1.1,.97,.9);':''}}`);
+ };
+ m.customProgramCacheKey=()=>skin?'charSkin2':'charFill2';
+}
+const skinShader=m=>charShader(m,true);
+function realMatFrom(m){
+ const n=m.name||'';
+ const base={name:n,map:m.map||null,color:m.color?m.color.clone():new THREE.Color(1,1,1),
+  transparent:!!m.transparent,opacity:m.opacity??1,alphaTest:m.alphaTest||0,side:m.side,depthWrite:m.depthWrite,
+  normalMap:m.normalMap||null,envMapIntensity:.85};
+ if(m.normalMap&&m.normalScale)base.normalScale=m.normalScale.clone();
+ if(m.emissive&&m.emissive.getHex()&&m.emissiveMap){base.emissive=m.emissive.clone();base.emissiveMap=m.emissiveMap}
+ let r;
+ if(/SKIN/i.test(n)){
+  r=new THREE.MeshPhysicalMaterial({...base,roughness:.58,metalness:0,specularIntensity:.3,envMapIntensity:.6,
+   specularColor:new THREE.Color(1,.95,.92),sheen:.18,sheenRoughness:.6,sheenColor:new THREE.Color(.9,.5,.45)});
+  r.color.multiply(new THREE.Color(1.07,.97,.92));
+  if(r.normalMap&&r.normalScale)r.normalScale.multiplyScalar(.6);
+  skinShader(r);
+ }else if(/EyeIris|EyeWhite/i.test(n)){
+  r=new THREE.MeshPhysicalMaterial({...base,roughness:.32,metalness:0,clearcoat:1,clearcoatRoughness:.04,
+   specularIntensity:.6,envMapIntensity:1.25});
+  // eyes sit in the face's own shadow; real renderers give them a touch of extra light so they stay alive
+  r.color.multiplyScalar(/EyeWhite/i.test(n)?1.02:1.22);
+  r.emissive=new THREE.Color(1,1,1);r.emissiveMap=r.map;r.emissiveIntensity=/EyeWhite/i.test(n)?.08:.12;
+ }else if(/HAIR/i.test(n)){
+  r=new THREE.MeshPhysicalMaterial({...base,roughness:.4,metalness:0,anisotropy:.75,anisotropyRotation:0,envMapIntensity:.25,
+   specularIntensity:.55,specularColor:new THREE.Color(.8,.82,.95),sheen:.15,sheenRoughness:.4,
+   sheenColor:new THREE.Color(.3,.32,.42)});
+ }else if(/FACE|EyeExtra/i.test(n)){ // eyeline / lashes / brows / mouth decals over the face
+  r=new THREE.MeshPhysicalMaterial({...base,roughness:/Mouth/i.test(n)?.42:.75,metalness:0,specularIntensity:/Mouth/i.test(n)?.5:.15});
+  if(/Mouth/i.test(n))skinShader(r);
+ }else if(/Straw|Hat/i.test(n)){
+  r=new THREE.MeshPhysicalMaterial({...base,roughness:.92,metalness:0,sheen:.3,sheenRoughness:.9,sheenColor:new THREE.Color(.9,.82,.6)});
+ }else if(/Flower|Band/i.test(n)){
+  r=new THREE.MeshPhysicalMaterial({...base,roughness:.55,metalness:0,sheen:.7,sheenRoughness:.4,sheenColor:new THREE.Color(1,1,1)});
+ }else{ // cloth
+  const isShoe=/Shoe/i.test(n);
+  r=new THREE.MeshPhysicalMaterial({...base,roughness:isShoe?.5:.86,metalness:0,specularIntensity:isShoe?.6:.3,
+   sheen:isShoe?.1:.4,sheenRoughness:.8,sheenColor:new THREE.Color(.55,.52,.5),envMapIntensity:.6});
+ }
+ if(r.map){r.map.anisotropy=renderer.capabilities.getMaxAnisotropy()}
+ if(!r.onBeforeCompile||r.onBeforeCompile===THREE.Material.prototype.onBeforeCompile)charShader(r,false);
+ r.userData._real=true;
+ return r;
+}
+const _hiddenMat=new THREE.MeshBasicMaterial({visible:false});
+function realifyVRM(v){
+ v.scene.traverse(o=>{
+  if(!o.isMesh||o.userData._toonMats)return;
+  const arr=Array.isArray(o.material),mats=arr?o.material:[o.material];
+  if(!mats.some(m=>m&&m.isMToonMaterial))return;
+  const real=mats.map(m=>{
+   if(!m||!m.isMToonMaterial)return m;
+   if(m.isOutline)return _hiddenMat;
+   if(/EyeHighlight/i.test(m.name||''))return m;
+   return realMatFrom(m);
+  });
+  o.userData._toonMats=arr?mats.slice():mats[0];
+  o.userData._realMats=arr?real:real[0];
+ });
+ setLookOn(v,S.look||'real');
+}
+function setLookOn(v,look){
+ if(!v||v.isBuiltIn)return;
+ v.scene.traverse(o=>{
+  if(!o.isMesh||!o.userData._toonMats)return;
+  o.material=look==='toon'?o.userData._toonMats:o.userData._realMats;
+ });
+ v.scene.userData.look=look;
+}
 
 function loadBuiltIn(){
  const v=createBuiltInXiaoyou();
@@ -2465,6 +2570,8 @@ const gfxEl=$('#gfx');gfxEl.querySelectorAll('button').forEach(b=>b.classList.to
 const accEl=$('#acc');function syncAccUI(){accEl.querySelectorAll('button').forEach(b=>b.classList.toggle('on',(b.dataset.acc==='on')===!!S.acc));if(outfitCtx)applyOutfitToBuiltIn(outfitCtx,S.outfit);if(vrm&&!vrm.isBuiltIn)applyOutfitToVRM(vrm,S.outfit)}syncAccUI();
 accEl.addEventListener('click',e=>{const b=e.target.closest('button');if(b){S.acc=b.dataset.acc==='on';syncAccUI();save()}});
 
+const lookEl=$('#look');function syncLookUI(){lookEl.querySelectorAll('button').forEach(b=>b.classList.toggle('on',b.dataset.l===(S.look||'real')))}syncLookUI();
+lookEl.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;S.look=b.dataset.l;save();syncLookUI();if(vrm)setLookOn(vrm,S.look);toast(S.look==='toon'?'已切回動漫卡通質感。':'已切換為半寫實質感。')});
 const mdlEl=$('#mdl');function syncMdlUI(){mdlEl.querySelectorAll('button').forEach(b=>b.classList.toggle('on',b.dataset.m===S.modelMode))}syncMdlUI();
 mdlEl.addEventListener('click',async e=>{
  const b=e.target.closest('button');if(!b)return;
@@ -2578,6 +2685,7 @@ function env(t){
  hemi.intensity=(a[4]+(b[4]-a[4])*k)*.6;
  rimL.intensity=night?.1:.32;
  scene.environmentIntensity=.08+.42*dayK;
+ charFill.value.copy(hemi.color).multiplyScalar(hemi.intensity*.55).add(_fillTmp.copy(sun.color).multiplyScalar(sun.intensity*(night?.05:.1)));
  starM.opacity=clamp(1-dayK*2.5,0,1)*.95;
  moon.position.copy(MD).multiplyScalar(380);moon.material.opacity=clamp(1-dayK*2,0,1);
  const dusk=clamp(1-Math.abs(el)*4,0,1)*(el>-.25?1:0);c1.setHex(0xffffff).lerp(c2.setHex(0xffa070),dusk).multiplyScalar(.18+.82*dayK);
@@ -2733,7 +2841,7 @@ const pg=$('#pg i'),pgt=$('#pgt');
 })();
 
 if(TEST){window.__x={scene,water,sky,skyGain,renderer,bloom,composer,hemi,sun};window.__g={log:[],hand:()=>{const o={};for(const b of['leftHand','rightHand','leftLowerArm','rightLowerArm','hips']){const p=V();vrm.humanoid.getRawBoneNode(b).getWorldPosition(p);ch.worldToLocal(p);o[b]=p.toArray().map(v=>+v.toFixed(2))}return JSON.stringify(o)},S,PL,A,start,setAct:(k,stage)=>{start(k,{quiet:true});if(PL[A[k].pl]){const p=PL[A[k].pl];ch.position.copy(p.pos);ch.rotation.y=p.h;act.path=[];act.stage='do';act.until=1e9}else{act.path=[];act.stage='do';act.until=1e9}},
- step:(n,dt=1/30)=>{for(let i=0;i<n;i++){clock.getDelta=()=>dt;clock.elapsedTime+=dt;loop()}},cam:(p,tg)=>{camera.position.set(...p);controls.target.set(...tg);controls.update()},get act(){return act},ch,controls,camera,focusXiaoyou,get follow(){return follow},react:(k)=>doReact(k,'happy',99999),speak,get micro(){return micro&&micro.k},clearMicro:()=>{micro=null;microNext=1e9},forceMicro:(k)=>{micro={k,t0:clock.elapsedTime,dur:3};microNext=1e9}}}
+ step:(n,dt=1/30)=>{for(let i=0;i<n;i++){clock.getDelta=()=>dt;clock.elapsedTime+=dt;loop()}},cam:(p,tg)=>{camera.position.set(...p);controls.target.set(...tg);controls.update()},get act(){return act},ch,controls,camera,focusXiaoyou,get follow(){return follow},react:(k)=>doReact(k,'happy',99999),speak,get micro(){return micro&&micro.k},clearMicro:()=>{micro=null;microNext=1e9},look:(l)=>{S.look=l;setLookOn(vrm,l)},forceMicro:(k)=>{micro={k,t0:clock.elapsedTime,dur:3};microNext=1e9}}}
 else requestAnimationFrame(loop);
 </script>
 </body>
