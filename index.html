@@ -1260,8 +1260,8 @@ function attachAccessories(v){
    // Round-12: anisotropic strand highlight (u runs across the ribbon, so the
    // highlight stretches across the strands like a real hair sheen band)
    const strand=(c,rough)=>{const m=new THREE.MeshPhysicalMaterial({map:hairTex,color:c,roughness:rough,metalness:0,side:THREE.DoubleSide,alphaTest:.07,
-    anisotropy:.75,specularIntensity:.55,specularColor:new THREE.Color(.8,.82,.95),sheen:.15,sheenRoughness:.4,sheenColor:new THREE.Color(.3,.32,.42),envMapIntensity:.25});charShader(m,false);return m};
-   const hairMat=strand(0xf2f3f8,.38),hairMat2=strand(0xc9cede,.42),hairMatDark=strand(0x8b92a8,.48);
+    specularIntensity:.4,specularColor:new THREE.Color(.8,.82,.95),sheen:.15,sheenRoughness:.4,sheenColor:new THREE.Color(.3,.32,.42),envMapIntensity:.25});charShader(m,false);return m};
+   const hairMat=strand(0xf2f3f8,.5),hairMat2=strand(0xc9cede,.54),hairMatDark=strand(0x8b92a8,.58);
    const g=new THREE.Group();g.name='LongHairGroup';
    const sway=[];
    // tapered ribbon lock along a curve; pivot at the root so it can sway
@@ -2161,6 +2161,7 @@ function charShader(m,skin){
  m.onBeforeCompile=s=>{
   s.uniforms.uCharFill=charFill;
   if(skin)s.fragmentShader=s.fragmentShader.replace('#include <lights_physical_pars_fragment>',SKIN_LIGHT_CHUNK);
+  s.fragmentShader=s.fragmentShader.replace('#include <opaque_fragment>','outgoingLight=clamp(outgoingLight,vec3(0.0),vec3(1.15));\nif(outgoingLight.r!=outgoingLight.r||outgoingLight.g!=outgoingLight.g||outgoingLight.b!=outgoingLight.b)outgoingLight=diffuseColor.rgb*.5;\n#include <opaque_fragment>');
   s.fragmentShader=s.fragmentShader.replace('void main() {','uniform vec3 uCharFill;\nvoid main() {')
    .replace('#include <lights_fragment_end>',`#include <lights_fragment_end>
    {float fv=clamp(dot(geometryNormal,geometryViewDir)*.75+.25,0.0,1.0);
@@ -2168,7 +2169,7 @@ function charShader(m,skin){
     reflectedLight.indirectDiffuse+=fillC*fv*BRDF_Lambert(material.diffuseColor);
     ${skin?'reflectedLight.indirectDiffuse*=vec3(1.1,.97,.9);':''}}`);
  };
- m.customProgramCacheKey=()=>skin?'charSkin2':'charFill2';
+ m.customProgramCacheKey=()=>skin?'charSkin3':'charFill3';
 }
 const skinShader=m=>charShader(m,true);
 function realMatFrom(m){
@@ -2186,14 +2187,14 @@ function realMatFrom(m){
   if(r.normalMap&&r.normalScale)r.normalScale.multiplyScalar(.6);
   skinShader(r);
  }else if(/EyeIris|EyeWhite/i.test(n)){
-  r=new THREE.MeshPhysicalMaterial({...base,roughness:.32,metalness:0,clearcoat:1,clearcoatRoughness:.04,
-   specularIntensity:.6,envMapIntensity:1.25});
+  r=new THREE.MeshPhysicalMaterial({...base,roughness:.32,metalness:0,clearcoat:.6,clearcoatRoughness:.2,
+   specularIntensity:.35,envMapIntensity:1.0});
   // eyes sit in the face's own shadow; real renderers give them a touch of extra light so they stay alive
   r.color.multiplyScalar(/EyeWhite/i.test(n)?1.02:1.22);
   r.emissive=new THREE.Color(1,1,1);r.emissiveMap=r.map;r.emissiveIntensity=/EyeWhite/i.test(n)?.08:.12;
  }else if(/HAIR/i.test(n)){
-  r=new THREE.MeshPhysicalMaterial({...base,roughness:.4,metalness:0,anisotropy:.75,anisotropyRotation:0,envMapIntensity:.25,
-   specularIntensity:.55,specularColor:new THREE.Color(.8,.82,.95),sheen:.15,sheenRoughness:.4,
+  r=new THREE.MeshPhysicalMaterial({...base,roughness:.5,metalness:0,envMapIntensity:.25,
+   specularIntensity:.4,specularColor:new THREE.Color(.8,.82,.95),sheen:.15,sheenRoughness:.4,
    sheenColor:new THREE.Color(.3,.32,.42)});
  }else if(/FACE|EyeExtra/i.test(n)){ // eyeline / lashes / brows / mouth decals over the face
   r=new THREE.MeshPhysicalMaterial({...base,roughness:/Mouth/i.test(n)?.42:.75,metalness:0,specularIntensity:/Mouth/i.test(n)?.5:.15});
