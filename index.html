@@ -1769,6 +1769,10 @@ function fabricCanvas(sp){
   x.fillStyle='#fbfbfb';x.fillRect(96,0,64,236);x.fillStyle='#e6e6ec';
   for(let i=100;i<160;i+=10){x.beginPath();x.arc(i,236,6,0,Math.PI);x.fill()}
  }
+ if(sp.pat==='stripe'){x.globalAlpha=.45;x.fillStyle='#ffffff';for(let i=0;i<256;i+=36)x.fillRect(0,i,256,13);x.globalAlpha=1}
+ else if(sp.pat==='lace'){x.globalAlpha=.9;x.fillStyle='#ffffff';
+  for(let i=0;i<256;i+=28){x.beginPath();x.arc(i+14,250,13,Math.PI,0);x.fill()}
+  x.globalAlpha=.35;for(let i=0;i<256;i+=20)for(let j=0;j<256;j+=20){x.beginPath();x.arc(i+10,j+10,2.5,0,7);x.fill()}x.globalAlpha=1}
  if(sp.denim){x.globalAlpha=.12;x.strokeStyle='#fff';for(let i=-256;i<256;i+=4){x.beginPath();x.moveTo(i,0);x.lineTo(i+256,256);x.stroke()}x.globalAlpha=1}
  const img=x.getImageData(0,0,256,256),d=img.data;let r=11;
  for(let i=0;i<d.length;i+=4){r=(r*16807)%2147483647;const n=(r/2147483647-.5)*14;d[i]+=n;d[i+1]+=n;d[i+2]+=n}
@@ -1828,15 +1832,19 @@ function applyOutfit3D(v,id){
  const allMats=o=>o.userData._toonMats?[...asArr(o.userData._toonMats),...asArr(o.userData._realMats)]:asArr(o.material);
  // body texture: swap in once decoded (and only if this is still the outfit asked for)
  outfitTex(id).then(tex=>{if(!tex||ud.outfitReq!==id)return;
+  if(window.__mixTopActive&&window.__mixTopActive()){window.__applyMixBodyTop&&window.__applyMixBodyTop();return}
   v.scene.traverse(o=>{if(!o.isMesh)return;for(const m of allMats(o)){if(!m||!/Body_00_SKIN/.test(m.name||''))continue;
    m.map=tex;if(m.shadeMultiplyTexture!==undefined)m.shadeMultiplyTexture=tex;m.needsUpdate=true}});
-  outfitMask(id).then(mt=>{if(mt&&ud.outfitReq===id)bodySkinMaskU.value=mt})});
+  outfitMask(id).then(mt=>{if(mt&&ud.outfitReq===id&&!(window.__mixTopActive&&window.__mixTopActive()))bodySkinMaskU.value=mt})});
  v.scene.traverse(o=>{
   if(!o.isMesh)return;
   const mats=allMats(o);
   const n0=(asArr(o.material)[0]||{}).name||'';
   if(/Tops?_01_CLOTH/.test(n0)){o.visible=!!spec.coat&&!S.coatOff;
-   for(const m of mats)if(m&&m.color){if(!m.userData._baseColor)m.userData._baseColor=m.color.clone();m.color.copy(m.userData._baseColor).multiply(new THREE.Color(spec.coat||0xffffff))}}
+   for(const m of mats){if(!m)continue;if(!m.userData._origTopMap)m.userData._origTopMap=m.map;
+    m.map=m.userData._origTopMap;if(m.shadeMultiplyTexture!==undefined)m.shadeMultiplyTexture=m.map;
+    if(m.color){if(!m.userData._baseColor)m.userData._baseColor=m.color.clone();m.color.copy(m.userData._baseColor).multiply(new THREE.Color(spec.coat||0xffffff))}
+    m.needsUpdate=true}}
   if(/Bottoms?_01_CLOTH/.test(n0)){o.visible=!!spec.shorts;
    if(spec.shorts){const key=JSON.stringify(spec.shorts);for(const m of mats){if(!m)continue;
     if(!m.userData._fab)m.userData._fab={};if(!m.userData._origMap2)m.userData._origMap2=m.map;
@@ -2880,7 +2888,7 @@ function closeSheetsExcept(keepId){
 }
 document.querySelectorAll('#bar button').forEach(b=>b.addEventListener('click',()=>{
  const a=b.dataset.a;
- if(a==='dress'){closeSheetsExcept('dress');const op=$('#dress').classList.toggle('open');if(op&&vrm){const p=V();vrm.humanoid.getRawBoneNode('chest').getWorldPosition(p);controls.target.lerp(p,0.85);const dir=camera.position.clone().sub(controls.target).setLength(2.2);camera.position.copy(controls.target).add(dir)}return}
+ if(a==='dress'){closeSheetsExcept('dress');const op=$('#dress').classList.toggle('open');if(op&&vrm){const p=V();vrm.humanoid.getRawBoneNode('chest').getWorldPosition(p);p.y-=0.55;controls.target.copy(p);const dir=camera.position.clone().sub(p);dir.y=0;if(dir.lengthSq()<.01)dir.set(0,0,1);dir.normalize().multiplyScalar(innerWidth<=600?4.6:3.6);camera.position.set(p.x+dir.x,p.y+0.8,p.z+dir.z);controls.update()}return}
  if(a==='chat'){closeSheetsExcept('chat');$('#chat').classList.toggle('open');if($('#chat').classList.contains('open'))setTimeout(()=>$('#ci').focus(),50);return}
  if(a==='set'){closeSheetsExcept('set');$('#set').classList.toggle('open');return}
  if(a==='follow'){follow=!follow;S.follow=follow;b.classList.toggle('on',follow);save();if(follow)focusXiaoyou();return}
@@ -3146,8 +3154,15 @@ const FEAT_CSS=`#featBar{position:fixed;left:50%;bottom:calc(72px + env(safe-are
 #focusBtn{bottom:calc(198px + env(safe-area-inset-bottom))!important}
 #hint{bottom:calc(260px + env(safe-area-inset-bottom))!important}
 #skip{bottom:198px!important}
-.sheet{bottom:198px!important}
-@media(max-width:600px){.sheet{bottom:198px!important;height:50vh}}
+/* sheets scroll inside themselves and never spill over the main buttons;
+   while a sheet is open the main buttons hide so nothing overlaps */
+.sheet{bottom:12px!important;overflow:hidden}
+#dress,#set,#play{overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch}
+#dress header{position:sticky;top:-14px;z-index:2;margin:-14px -14px 8px;padding:14px;background:rgba(255,251,243,.96);border-radius:0 0 12px 12px}
+.wardrobe-list{overflow:visible;flex:none}
+#log{min-height:0}
+body.sheet-open #featBar,body.sheet-open #bar,body.sheet-open #edBtn,body.sheet-open #focusBtn{display:none!important}
+@media(max-width:600px){.sheet{bottom:calc(8px + env(safe-area-inset-bottom))!important;height:min(54dvh,540px);max-height:54dvh}}
 #playAct{width:100%;min-height:56px;border:0;border-radius:14px;background:var(--sea);color:#fff;font-size:18px;font-weight:800;cursor:pointer;margin:8px 0}
 #playAct.bite{background:#e23b3b;animation:plPulse .4s infinite alternate}
 @keyframes plPulse{from{transform:scale(1)}to{transform:scale(1.04)}}
@@ -3156,14 +3171,14 @@ const FEAT_CSS=`#featBar{position:fixed;left:50%;bottom:calc(72px + env(safe-are
 .invRow button{min-height:40px;padding:0 14px;border:0;border-radius:10px;background:var(--accent);color:#fff;font-weight:700;cursor:pointer}
 .dexRow{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0}.dexRow span{padding:4px 9px;border-radius:999px;background:var(--line);font-size:13px}
 .mixHead{display:flex;justify-content:space-between;align-items:center;margin:10px 0 4px}.mixHead strong{font-size:16px}
-.mixBtns{display:flex;gap:6px;margin:6px 0}.mixBtns button{flex:1;min-height:48px;border:0;border-radius:12px;color:#fff;font-weight:800;cursor:pointer}
-.mixRow{display:grid;grid-template-columns:3em 1fr auto;align-items:center;gap:7px;margin:7px 0}.mixRow>span{font-size:13px;font-weight:800}
-.mixSw{display:flex;gap:5px;flex-wrap:wrap}.mixSw button{width:34px;height:34px;border-radius:10px;border:2px solid rgba(0,0,0,.22);cursor:pointer;padding:0}
+.mixBtns{display:flex;gap:6px;margin:6px 0}.mixBtns button{flex:1;min-height:44px;padding:0 4px;font-size:14px;border:0;border-radius:12px;color:#fff;font-weight:800;cursor:pointer}
+.mixRow{display:grid;grid-template-columns:2.6em 1fr 36px;align-items:center;gap:5px;margin:6px 0}.mixRow>span{font-size:13px;font-weight:800}
+.mixSw{display:flex;gap:4px;flex-wrap:wrap}.mixSw button{width:30px;height:30px;flex:none;border-radius:10px;border:2px solid rgba(0,0,0,.22);cursor:pointer;padding:0}
 .mixSw button.on{border-color:#e5537a;box-shadow:0 0 0 2px #e5537a}
-.mixRow input[type=color]{width:42px;height:38px;border:2px solid rgba(0,0,0,.25);border-radius:10px;padding:2px;background:#fff;cursor:pointer}
-.patBtns{display:flex;gap:5px;flex-wrap:wrap}.patBtns button{min-height:38px;padding:0 11px;border:1px solid var(--line);border-radius:10px;background:transparent;cursor:pointer}
+.mixRow input[type=color]{width:36px;height:34px;border:2px solid rgba(0,0,0,.25);border-radius:10px;padding:2px;background:#fff;cursor:pointer}
+.patBtns{display:flex;gap:5px;flex-wrap:wrap}.patBtns button{min-height:36px;padding:0 9px;font-size:13px;border:1px solid var(--line);border-radius:10px;background:transparent;cursor:pointer}
 .patBtns button.on{background:var(--sea);color:#fff;border-color:var(--sea)}
-.accBtns{display:flex;gap:6px;flex-wrap:wrap}.accBtns button{min-height:44px;padding:0 13px;border:1px solid var(--line);border-radius:12px;background:transparent;cursor:pointer;font-weight:700}
+.accBtns{display:flex;gap:6px;flex-wrap:wrap}.accBtns button{min-height:40px;padding:0 11px;border:1px solid var(--line);border-radius:12px;background:transparent;cursor:pointer;font-weight:700}
 .accBtns button.on{background:var(--sea);color:#fff;border-color:var(--sea)}
 .favRow{display:flex;gap:6px;margin:6px 0}.favRow button:first-child{flex:1;min-height:44px;border:1px solid var(--line);border-radius:12px;background:transparent;cursor:pointer;text-align:left;padding:0 12px}
 .favRow button:last-child{width:44px;border:0;border-radius:12px;background:var(--line);cursor:pointer}
@@ -3176,6 +3191,8 @@ const featBar=document.createElement('div');featBar.id='featBar';featBar.classNa
 featBar.innerHTML=[['dress','👗 造型','#e5537a'],['chat','💬 聊天','#ff6f59'],['snack','🍰 送點心','#f2a541'],['flower','🌸 送花','#ff6f91'],['fish','🎣 釣魚','#0e8a94'],['farm','🥕 種菜','#4c9a4c'],['pick','🌷 採花','#c65bd6'],['photo','📷 拍照','#5b7fd6']]
  .map(([a,l,c])=>`<button type="button" data-f="${a}" style="background:${c}">${l}</button>`).join('');
 document.body.appendChild(featBar);
+const syncSheetOpen=()=>document.body.classList.toggle('sheet-open',!!document.querySelector('.sheet.open'));
+new MutationObserver(syncSheetOpen).observe(document.body,{subtree:true,attributes:true,attributeFilter:['class']});syncSheetOpen();
 
 const playSheet=document.createElement('div');playSheet.id='play';playSheet.className='sheet pn';
 playSheet.innerHTML=`<header><h3 id="playTitle">釣魚</h3><button class="x" id="playClose" aria-label="關閉">關閉</button></header>
@@ -3329,31 +3346,104 @@ function applyAccessories(){
   const strap=new THREE.Mesh(new THREE.TorusGeometry(.13,.008,6,24,PI),M2(0x8a5a32));strap.position.y=.06;g.add(strap);
   g.position.set(.3,-.3,-.06);g.rotation.y=.25;chest.add(g);accParts.push(g)}
 }
+/* Free-mix top on an outfit with no coat mesh: the painted garment on the body
+   texture IS the top, so dye that (mask: white=skin, black=clothes) on the plain
+   camisole body instead of forcing the cardigan mesh over e.g. a sailor collar.
+   The outfit's own skirt/shorts mesh stays as the bottom piece. */
+const _mixTopCache={};
+function mixTopActive(){
+ const mx=S.mix;if(!mx||(!mx.top&&(!mx.patTop||mx.patTop==='none')))return false;
+ const spec=OUT3D[S.outfit]||{};return !spec.coat||!!S.coatOff;
+}
+window.__mixTopActive=mixTopActive;
+async function applyMixBodyTop(){
+ if(!vrm||vrm.isBuiltIn||!mixTopActive())return;
+ const mx={...S.mix},ud=vrm.scene.userData,token=(ud.mixTopReq=(ud.mixTopReq||0)+1);
+ const key=(mx.top||'')+'|'+(mx.patTop||'none');
+ let tex=_mixTopCache[key];
+ if(!tex){
+  const [base,mask]=await Promise.all([outfitTex('camisole_only'),outfitMask('camisole_only')]);
+  if(!base||!base.image||token!==ud.mixTopReq||!mixTopActive())return;
+  const img=base.image,W=Math.min(1024,img.width),H=Math.round(W*img.height/img.width);
+  const c=document.createElement('canvas');c.width=W;c.height=H;const x=c.getContext('2d',{willReadFrequently:true});
+  x.drawImage(img,0,0,W,H);
+  const mc=document.createElement('canvas');mc.width=W;mc.height=H;const mx2=mc.getContext('2d',{willReadFrequently:true});
+  if(mask&&mask.image)mx2.drawImage(mask.image,0,0,W,H);else{mx2.fillStyle='#000';mx2.fillRect(0,0,W,H)}
+  const d=x.getImageData(0,0,W,H),a=d.data,md=mx2.getImageData(0,0,W,H).data;
+  if(mx.top){
+   const tc=new THREE.Color(mx.top);let sum=0,n=0;
+   for(let i=0;i<a.length;i+=4)if(md[i]<128){sum+=a[i]*.3+a[i+1]*.59+a[i+2]*.11;n++}
+   const avg=n?sum/n:128;
+   for(let i=0;i<a.length;i+=4){if(md[i]>=128)continue;
+    const k=(a[i]*.3+a[i+1]*.59+a[i+2]*.11)/avg;
+    a[i]=Math.min(255,tc.r*255*k);a[i+1]=Math.min(255,tc.g*255*k);a[i+2]=Math.min(255,tc.b*255*k)}
+   x.putImageData(d,0,0);
+  }
+  if(mx.patTop&&mx.patTop!=='none'){
+   // pattern only where the mask says clothes, never on skin
+   const pc=document.createElement('canvas');pc.width=W;pc.height=H;const px=pc.getContext('2d');
+   px.fillStyle='#ffffff';
+   if(mx.patTop==='plaid'){px.globalAlpha=.35;for(let i=0;i<W;i+=64){px.fillRect(i,0,18,H);px.fillRect(0,i,W,18)}
+    px.globalAlpha=.5;px.fillStyle='#2b2d42';for(let i=32;i<W;i+=64){px.fillRect(i,0,4,H);px.fillRect(0,i,W,4)}}
+   else if(mx.patTop==='stripe'){px.globalAlpha=.4;for(let i=0;i<H;i+=56)px.fillRect(0,i,W,20)}
+   else if(mx.patTop==='floral'){let r=7;const rnd=()=>(r=(r*16807)%2147483647)/2147483647;
+    for(let k=0;k<70;k++){const cx=rnd()*W,cy=rnd()*H,sz=10+rnd()*9;px.globalAlpha=.85;px.fillStyle='#ffffff';
+     for(let q=0;q<5;q++){px.beginPath();px.ellipse(cx+Math.cos(q*1.2566)*sz*.6,cy+Math.sin(q*1.2566)*sz*.6,sz*.5,sz*.32,q*1.2566,0,7);px.fill()}
+     px.fillStyle='#ffe9a8';px.beginPath();px.arc(cx,cy,sz*.25,0,7);px.fill()}}
+   else if(mx.patTop==='lace'){px.globalAlpha=.35;
+    for(let i=0;i<W;i+=24)for(let j=0;j<H;j+=24){px.beginPath();px.arc(i+12,j+12,3,0,7);px.fill()}}
+   const pd=px.getImageData(0,0,W,H),pa=pd.data;
+   for(let i=0;i<pa.length;i+=4)if(md[i]>=128)pa[i+3]=0;
+   px.putImageData(pd,0,0);x.drawImage(pc,0,0);
+  }
+  tex=new THREE.CanvasTexture(c);tex.flipY=false;tex.colorSpace=THREE.SRGBColorSpace;
+  tex.anisotropy=renderer.capabilities.getMaxAnisotropy();_mixTopCache[key]=tex;
+  if(mask)bodySkinMaskU.value=mask;
+ }
+ if(token!==ud.mixTopReq||!mixTopActive())return;
+ vrm.scene.traverse(o=>{if(!o.isMesh)return;
+  const mats=o.userData._toonMats?[...(Array.isArray(o.userData._toonMats)?o.userData._toonMats:[o.userData._toonMats]),
+   ...(Array.isArray(o.userData._realMats)?o.userData._realMats:[o.userData._realMats])]:(Array.isArray(o.material)?o.material:[o.material]);
+  for(const m of mats){if(!m||!/Body_00_SKIN/.test(m.name||''))continue;
+   m.map=tex;if(m.shadeMultiplyTexture!==undefined)m.shadeMultiplyTexture=tex;m.needsUpdate=true}});
+}
+window.__applyMixBodyTop=applyMixBodyTop;
 function applyMix(){
  if(!vrm||vrm.isBuiltIn)return;
  applyOutfitToVRM(vrm,S.outfit); // base formal outfit first, mix overrides on top
  const mx=S.mix;applyAccessories();
  if(!mx)return;
- const tmp=new THREE.Color();
+ const spec=OUT3D[S.outfit]||OUT3D.sunhat,tmp=new THREE.Color();
  const tintMats=(mats,hex)=>{for(const m of mats){if(!m)continue;
   if(m.color){if(!m.userData._baseColor)m.userData._baseColor=m.color.clone();
    m.color.copy(m.userData._baseColor).multiply(tmp.set(hex))}
   if(m.shadeColorFactor){if(!m.userData._baseShade)m.userData._baseShade=m.shadeColorFactor.clone();
    m.shadeColorFactor.copy(m.userData._baseShade).multiply(tmp.set(hex))}}};
+ const hasTop=!!mx.top||(mx.patTop&&mx.patTop!=='none');
+ const hasBottom=!!mx.bottom||(mx.patBottom&&mx.patBottom!=='none');
  vrm.scene.traverse(o=>{
   if(!o.isMesh)return;
   const mats=o.userData._toonMats?[...(Array.isArray(o.userData._toonMats)?o.userData._toonMats:[o.userData._toonMats]),
    ...(Array.isArray(o.userData._realMats)?o.userData._realMats:[o.userData._realMats])]:(Array.isArray(o.material)?o.material:[o.material]);
   const n0=(mats[0]||{}).name||'';
-  if(/Tops?_/i.test(n0)&&/CLOTH/i.test(n0)){ // top = cardigan mesh, forced visible for mix
-   if(mx.top||mx.patTop){o.visible=!S.coatOff;if(mx.top)tintMats(mats,mx.top);
-    if(mx.patTop&&mx.patTop!=='none')for(const m of mats)if(m&&m.map){
-     if(!m.userData._mixBase)m.userData._mixBase=m.map;
-     const key='top'+mx.patTop+(mx.top||'');
-     if(!m.userData._mixTex)m.userData._mixTex={};
-     if(!m.userData._mixTex[key]){const t=recolorTex(m.userData._mixBase,{c:mx.top||'#ffffff'});m.userData._mixTex[key]=patternOverlay(t,mx.patTop)}
-     m.map=m.userData._mixTex[key];if(m.shadeMultiplyTexture!==undefined)m.shadeMultiplyTexture=m.map;m.needsUpdate=true}}}
-  if(/Bottoms?_/i.test(n0)&&/CLOTH/i.test(n0)&&(mx.bottom||mx.patBottom)){
+  if(/Tops?_/i.test(n0)&&/CLOTH/i.test(n0)&&hasTop&&spec.coat&&!S.coatOff){
+   // dye the coat itself: recolour its texture once, material colour back to
+   // white so the dye is not applied twice (that made colours muddy-dark)
+   o.visible=true;
+   for(const m of mats){if(!m)continue;
+    if(!m.userData._origTopMap)m.userData._origTopMap=m.map;
+    if(!m.userData._mixTex)m.userData._mixTex={};
+    const key='top'+(mx.top||'')+(mx.patTop||'');
+    if(!m.userData._mixTex[key]){let t=recolorTex(m.userData._origTopMap,{c:mx.top||'#f6ecdc'});
+     t=patternOverlay(t,mx.patTop);m.userData._mixTex[key]=t}
+    m.map=m.userData._mixTex[key];
+    if(m.color)m.color.set(0xffffff);
+    if(m.shadeColorFactor)m.shadeColorFactor.set(.82,.82,.85);
+    if(m.shadeMultiplyTexture!==undefined)m.shadeMultiplyTexture=m.map;m.needsUpdate=true}}
+  if(/Bottoms?_/i.test(n0)&&/CLOTH/i.test(n0)&&hasBottom&&!spec.skirt){
+   // bottom piece is the shorts mesh (also when the outfit has neither skirt
+   // nor shorts, e.g. bikini: mix bottom adds shorts). With a skirt outfit the
+   // skirt below is the bottom piece — never show shorts under it as well.
    o.visible=true;
    for(const m of mats){if(!m)continue;
     if(!m.userData._origMap2)m.userData._origMap2=m.map;
@@ -3366,15 +3456,16 @@ function applyMix(){
   if(/Shoes?_/i.test(n0)&&/CLOTH/i.test(n0)&&mx.shoes){o.visible=true;tintMats(mats,mx.shoes)}
  });
  const skirt=vrm.scene.userData.skirt;
- if(skirt&&(mx.bottom||mx.patBottom)){
-  skirt.material=fabricCanvas?skirt.material:skirt.material;
-  const sp={c:mx.bottom||'#2f4c80'};
+ if(skirt&&hasBottom){
+  const sp={c:mx.bottom||(spec.skirt&&spec.skirt.c)||'#2f4c80'};
   if(mx.patBottom==='plaid'){sp.pat='plaid';sp.p2='#ffffff';sp.p3='#2b2d42'}
   else if(mx.patBottom==='floral'){sp.pat='floral';sp.p2='#ffffff'}
-  else if(mx.patBottom==='stripe'||mx.patBottom==='lace'){sp.pat='floral';sp.p2='#ffffff'}
-  skirt.material=outfitFabricMat(sp);
-  if(mx.patBottom==='stripe'||mx.patBottom==='lace')patternOverlay(skirt.material.map,mx.patBottom);
+  else if(mx.patBottom==='stripe')sp.pat='stripe';
+  else if(mx.patBottom==='lace')sp.pat='lace';
+  const old=skirt.material;skirt.material=outfitFabricMat(sp);
+  if(old&&old.dispose)old.dispose();
  }
+ if(hasTop&&mixTopActive())applyMixBodyTop();
 }
 function mixUI(){
  $('#mixName').textContent=S.mix?'自訂搭配中':'整套造型中';
@@ -3497,7 +3588,7 @@ const ED_CSS=`#edBtn{position:fixed;left:12px;bottom:calc(198px + env(safe-area-
 #editor .edBtns{display:flex;gap:6px;margin-top:10px}#editor .edBtns button{flex:1;min-height:50px;border:0;border-radius:14px;color:#fff;font-weight:800;cursor:pointer}
 #viewBtns{position:fixed;left:12px;top:170px;z-index:6;display:none;flex-direction:column;gap:6px}
 #viewBtns.open{display:flex}
-@media(max-width:600px){#editor{height:46vh}}#viewBtns button{min-height:44px;padding:0 14px;border:0;border-radius:12px;background:var(--sea);color:#fff;font-weight:700;cursor:pointer}`;
+@media(max-width:600px){#editor{height:min(54dvh,540px)}}#viewBtns button{min-height:44px;padding:0 14px;border:0;border-radius:12px;background:var(--sea);color:#fff;font-weight:700;cursor:pointer}`;
 const _es=document.createElement('style');_es.textContent=ED_CSS;document.head.appendChild(_es);
 const edBtn=document.createElement('button');edBtn.id='edBtn';edBtn.type='button';edBtn.textContent='✏️ 編輯';
 document.body.appendChild(edBtn);
