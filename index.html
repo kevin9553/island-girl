@@ -173,9 +173,22 @@ const TEST=location.hash==='#test';
 
 /* ---------- save ---------- */
 const KEY='island-girl-v2';
-const fresh=()=>({look:'real',name:'小悠',day:1,min:8*60,hunger:70,energy:85,mood:60,aff:20,mem:[],chat:[],speed:1,flowerDay:0,lastEat:0,acc:true,modelMode:'vrm',outfit:'sunhat',curveFit:true,bustScale:1.0,bustMotion:1.0,coatOff:false,follow:true});
+const fresh=()=>({look:'real',name:'小悠',day:1,min:8*60,hunger:70,energy:85,mood:60,aff:20,mem:[],chat:[],speed:1,flowerDay:0,lastEat:0,acc:true,modelMode:'vrm',outfit:'sunhat',curveFit:true,bustScale:1.0,bustMotion:1.0,coatOff:false,follow:true,inv:{},fishDex:{},crop:{stage:0},mix:null,favs:[],accMix:{bow:0,glasses:0,bag:0},editor:null});
 let S=fresh();
 try{const s=JSON.parse(localStorage.getItem(KEY)||'null');if(s&&typeof s.day==='number')S=Object.assign(fresh(),s)}catch(e){}
+if(!S.inv||typeof S.inv!=='object')S.inv={};if(!S.fishDex||typeof S.fishDex!=='object')S.fishDex={};
+if(!S.crop||typeof S.crop!=='object')S.crop={stage:0};if(!Array.isArray(S.favs))S.favs=[];
+if(!S.accMix||typeof S.accMix!=='object')S.accMix={bow:0,glasses:0,bag:0};
+const EDITOR_DEF={bust:110,height:50,waist:50,hip:50,leg:50,head:50,hair:0,eye:0,lip:0};
+if(!S.editor||typeof S.editor!=='object'){
+ S.editor={...EDITOR_DEF,bust:Math.round(clamp(Number(S.bustScale)||1,.5,2.4)*100)};
+ try{const pb=JSON.parse(localStorage.getItem('island-girl-remake-body1')||'null');
+  if(pb)for(const k in EDITOR_DEF)if(isFinite(pb[k]))S.editor[k]=pb[k]}catch(e){}
+}
+for(const k in EDITOR_DEF)if(!isFinite(S.editor[k]))S.editor[k]=EDITOR_DEF[k];
+S.editor.bust=clamp(S.editor.bust,60,200);
+for(const k of['height','waist','hip','leg','head'])S.editor[k]=clamp(S.editor[k],35,65);
+S.bustScale=S.editor.bust/100;
 const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}};
 const T=()=>(S.day-1)*1440+S.min, hour=()=>S.min/60;
 const bustMotion=()=>{const v=Number(S.bustMotion);return clamp(Number.isFinite(v)?v:1,0,2)};
@@ -1173,6 +1186,9 @@ const PL={
  pier:{walkIn:true,via:V(3.5,0,10.3),pos:V(3.5,0,14.62),h:0,mode:'hips',hy:.16},
  flowers:{via:V(6.2,0,1.4),pos:V(6.2,0,1.75),h:0,mode:'feet'},
  sea:{via:V(-6.3,0,6.4),pos:V(-6.6,0,6.9),h:Math.atan2(-6.6,6.9),mode:'feet'},
+ fish:{walkIn:true,via:V(3.5,0,10.3),pos:V(3.5,0,13.9),h:0,mode:'feet'},
+ farm:{via:V(5.3,0,1.2),pos:V(5.35,0,1.95),h:.5,mode:'feet'},
+ pick:{via:V(6.2,0,1.2),pos:V(6.2,0,1.7),h:0,mode:'feet'},
 };
 const A={
  idle:{n:'發呆',pose:'idle',dur:[6,14],say:['嗯……接下來要做什麼呢。']},
@@ -1186,6 +1202,9 @@ const A={
  pier:{n:'在碼頭踢水',pl:'pier',pose:'dangle',dur:[30,60],fx:{mood:.12},say:['去碼頭晃晃腳～','水涼涼的好舒服！']},
  dance:{n:'跳舞',pose:'dance',dur:[10,18],fx:{mood:.2,energy:-.1},say:['心情好好，來跳舞！']},
  visit:{n:'來找你',pose:'idle',dur:[20,35],fx:{mood:.05},say:['你在這裡呀！','我來了～']},
+ fish:{n:'釣魚',pl:'fish',pose:'idle',dur:null,fx:{mood:.05},say:['去碼頭釣魚！今天會釣到什麼呢？']},
+ farm:{n:'種菜',pl:'farm',pose:'crouch',dur:null,fx:{mood:.05},say:['去菜園看看我的菜～']},
+ pick:{n:'採花',pl:'pick',pose:'crouch',dur:null,fx:{mood:.08},say:['去花園採花！']},
 };
 const LV=a=>a<30?'初識':a<60?'熟識':a<85?'好朋友':'最重要的人';
 
@@ -1342,6 +1361,7 @@ function attachAccessories(v){
    const strand=(c,rough)=>{const m=new THREE.MeshPhysicalMaterial({map:hairTex,color:c,roughness:rough,metalness:0,side:THREE.DoubleSide,alphaTest:.07,
     specularIntensity:.4,specularColor:new THREE.Color(.8,.82,.95),sheen:.15,sheenRoughness:.4,sheenColor:new THREE.Color(.3,.32,.42),envMapIntensity:.25});charShader(m,false);return m};
    const hairMat=strand(0xdfe5f6,.5),hairMat2=strand(0xbcc4dc,.54),hairMatDark=strand(0x7e87a2,.58);
+   [hairMat,hairMat2,hairMatDark].forEach(m=>m.userData._ribbonBase=m.color.clone());
    const g=new THREE.Group();g.name='LongHairGroup';
    const sway=[];
    // Round-12 hair physics (Kevin: "頭髮怪怪的"): the locks used to be rigid cards glued to the
@@ -1831,7 +1851,7 @@ function applyOutfit3D(v,id){
 }
 
 function setOutfit(outfitId){
- S.outfit=outfitId;
+ S.outfit=outfitId;S.mix=null;if(window.__mixUI)__mixUI();
  syncOutfitUI();
  save();
  if(vrm&&vrm.isBuiltIn&&outfitCtx){
@@ -2304,19 +2324,21 @@ function shapeVRM(v){
  const footY=()=>{v.update(0);v.scene.updateMatrixWorld(true);B.lF.getWorldPosition(w);par.worldToLocal(w);return w.y};
  if(v.scene.userData._foot0===undefined)v.scene.userData._foot0=footY();
  const cv=!!S.curveFit,bs=clamp(Number(S.bustScale)||1,.5,2.4);
- const hipS=cv?V(1.06,1,1.05):V(1.02,1,1.02),waist=cv?V(.92,1,.95):V(.97,1,.98);
+ const ed=S.editor||{height:50,waist:50,hip:50,leg:50,head:50};
+ const hipK=1+(ed.hip-50)*.003,waistK=1+(ed.waist-50)*.003;
+ const hipS=cv?V(1.06*hipK,1,1.05*hipK):V(1.02*hipK,1,1.02*hipK),waist=cv?V(.92*waistK,1,.95*waistK):V(.97*waistK,1,.98*waistK);
  B.hips.scale.multiply(hipS);
  if(B.spine&&B.chest){B.spine.scale.multiply(V(waist.x/hipS.x,1,waist.z/hipS.z));B.chest.scale.multiply(V(1/waist.x,1,1/waist.z))}
- B.head.scale.multiplyScalar(1.1);
+ B.head.scale.multiplyScalar(1.1*(1+(ed.head-50)*.002));
  const T=cv?1.07:1.04,S2=1.03;
  for(const[UL,LL,F]of[[B.lUL,B.lLL,B.lF],[B.rUL,B.rLL,B.rF]]){
   if(!UL||!LL||!F)continue;
   UL.scale.multiplyScalar(T);
-  LL.position.multiplyScalar(.93/T);LL.scale.multiplyScalar(S2/T);
-  F.position.multiplyScalar(.95/S2);F.scale.multiply(V(1/(S2*hipS.x),1/S2,1/(S2*hipS.z)));
+  LL.position.multiplyScalar(.93/T);LL.position.y*=1+(ed.leg-50)*.002;LL.scale.multiplyScalar(S2/T);
+  F.position.multiplyScalar(.95/S2);F.position.y*=1+(ed.leg-50)*.002;F.scale.multiply(V(1/(S2*hipS.x),1/S2,1/(S2*hipS.z)));
  }
  bust.forEach(b=>b.scale.multiplyScalar(bs*(cv?1.45:1.15)));
- v.scene.scale.setScalar(1.03);
+ v.scene.scale.setScalar(1.03*(1+(ed.height-50)*.004));
  v.scene.position.y=v.scene.userData._foot0-footY();
  if(v.springBoneManager&&v.springBoneManager.setInitState)v.springBoneManager.setInitState();
 }
@@ -3115,6 +3137,480 @@ function loop(){
  if(composer)composer.render();else renderer.render(scene,camera);
  if(!TEST)requestAnimationFrame(loop);
 }
+
+
+/* ---------- 新功能：主畫面大按鈕 / 釣魚種菜採花 / 自由搭配 / 拍照 ---------- */
+const FEAT_CSS=`#featBar{position:fixed;left:50%;bottom:calc(72px + env(safe-area-inset-bottom));transform:translateX(-50%);display:flex;flex-wrap:wrap;justify-content:center;gap:6px;padding:7px;z-index:6;width:min(560px,calc(100vw - 12px))}
+#featBar button{flex:1 1 21%;min-height:50px;padding:0 6px;border:0;border-radius:14px;color:#fff;font-weight:800;font-size:16px;cursor:pointer;white-space:nowrap;box-shadow:0 4px 14px rgba(0,0,0,.22)}
+#featBar button:active{transform:scale(.95)}
+#focusBtn{bottom:calc(198px + env(safe-area-inset-bottom))!important}
+#hint{bottom:calc(260px + env(safe-area-inset-bottom))!important}
+#skip{bottom:198px!important}
+.sheet{bottom:198px!important}
+@media(max-width:600px){.sheet{bottom:198px!important;height:50vh}}
+#playAct{width:100%;min-height:56px;border:0;border-radius:14px;background:var(--sea);color:#fff;font-size:18px;font-weight:800;cursor:pointer;margin:8px 0}
+#playAct.bite{background:#e23b3b;animation:plPulse .4s infinite alternate}
+@keyframes plPulse{from{transform:scale(1)}to{transform:scale(1.04)}}
+#playEnd{width:100%;min-height:44px;border:1px solid var(--line);border-radius:12px;background:transparent;cursor:pointer;margin-top:6px}
+.invRow{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:7px 2px;border-bottom:1px solid var(--line)}
+.invRow button{min-height:40px;padding:0 14px;border:0;border-radius:10px;background:var(--accent);color:#fff;font-weight:700;cursor:pointer}
+.dexRow{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0}.dexRow span{padding:4px 9px;border-radius:999px;background:var(--line);font-size:13px}
+.mixHead{display:flex;justify-content:space-between;align-items:center;margin:10px 0 4px}.mixHead strong{font-size:16px}
+.mixBtns{display:flex;gap:6px;margin:6px 0}.mixBtns button{flex:1;min-height:48px;border:0;border-radius:12px;color:#fff;font-weight:800;cursor:pointer}
+.mixRow{display:grid;grid-template-columns:3em 1fr auto;align-items:center;gap:7px;margin:7px 0}.mixRow>span{font-size:13px;font-weight:800}
+.mixSw{display:flex;gap:5px;flex-wrap:wrap}.mixSw button{width:34px;height:34px;border-radius:10px;border:2px solid rgba(0,0,0,.22);cursor:pointer;padding:0}
+.mixSw button.on{border-color:#e5537a;box-shadow:0 0 0 2px #e5537a}
+.mixRow input[type=color]{width:42px;height:38px;border:2px solid rgba(0,0,0,.25);border-radius:10px;padding:2px;background:#fff;cursor:pointer}
+.patBtns{display:flex;gap:5px;flex-wrap:wrap}.patBtns button{min-height:38px;padding:0 11px;border:1px solid var(--line);border-radius:10px;background:transparent;cursor:pointer}
+.patBtns button.on{background:var(--sea);color:#fff;border-color:var(--sea)}
+.accBtns{display:flex;gap:6px;flex-wrap:wrap}.accBtns button{min-height:44px;padding:0 13px;border:1px solid var(--line);border-radius:12px;background:transparent;cursor:pointer;font-weight:700}
+.accBtns button.on{background:var(--sea);color:#fff;border-color:var(--sea)}
+.favRow{display:flex;gap:6px;margin:6px 0}.favRow button:first-child{flex:1;min-height:44px;border:1px solid var(--line);border-radius:12px;background:transparent;cursor:pointer;text-align:left;padding:0 12px}
+.favRow button:last-child{width:44px;border:0;border-radius:12px;background:var(--line);cursor:pointer}
+#photoBar{position:fixed;left:50%;bottom:max(14px,env(safe-area-inset-bottom));transform:translateX(-50%);z-index:12;display:none;gap:6px;padding:8px;max-width:calc(100vw - 12px);overflow-x:auto}
+#photoBar.open{display:flex}#photoBar button{flex:none;min-height:50px;padding:0 15px;border:0;border-radius:14px;background:var(--sea);color:#fff;font-weight:800;cursor:pointer;white-space:nowrap}
+#photoBar #shutter{background:var(--accent)}#photoPrev{position:fixed;right:12px;bottom:86px;z-index:12;width:92px;border-radius:12px;display:none;box-shadow:0 6px 20px rgba(0,0,0,.35)}`;
+const _st=document.createElement('style');_st.textContent=FEAT_CSS;document.head.appendChild(_st);
+
+const featBar=document.createElement('div');featBar.id='featBar';featBar.className='pn';
+featBar.innerHTML=[['dress','👗 造型','#e5537a'],['chat','💬 聊天','#ff6f59'],['snack','🍰 送點心','#f2a541'],['flower','🌸 送花','#ff6f91'],['fish','🎣 釣魚','#0e8a94'],['farm','🥕 種菜','#4c9a4c'],['pick','🌷 採花','#c65bd6'],['photo','📷 拍照','#5b7fd6']]
+ .map(([a,l,c])=>`<button type="button" data-f="${a}" style="background:${c}">${l}</button>`).join('');
+document.body.appendChild(featBar);
+
+const playSheet=document.createElement('div');playSheet.id='play';playSheet.className='sheet pn';
+playSheet.innerHTML=`<header><h3 id="playTitle">釣魚</h3><button class="x" id="playClose" aria-label="關閉">關閉</button></header>
+<div style="overflow-y:auto"><p id="playDesc" style="margin:4px 0"></p>
+<button id="playAct" type="button">開始</button>
+<div id="playDex"></div>
+<div class="mixHead"><strong>🎒 背包（送給${'小悠'}）</strong></div><div id="invList"></div>
+<button id="playEnd" type="button">結束，回到日常</button></div>`;
+document.body.appendChild(playSheet);
+$('#playClose').addEventListener('click',()=>playSheet.classList.remove('open'));
+
+const ITEMS={mackerel:['🐟 鯖魚','food'],aji:['🐠 竹莢魚','food'],tai:['🐡 鯛魚','food'],squid:['🦑 小卷','food'],shark:['🦈 小鯊魚','food'],goldfish:['✨ 金色小魚','food'],
+ tomato:['🍅 番茄','food'],carrot:['🥕 胡蘿蔔','food'],pumpkin:['🎃 南瓜','food'],greens:['🥬 青菜','food'],
+ hibiscus:['🌺 扶桑花','flower'],sunflower:['🌻 向日葵','flower'],tulip:['🌷 鬱金香','flower'],daisy:['🌼 小雛菊','flower'],lavender:['💜 薰衣草','flower']};
+const FISH=[['mackerel',30],['aji',26],['tai',18],['squid',14],['shark',7],['goldfish',5]];
+let playMode='fish',fishState='idle',fishTimers=[];
+const clearFish=()=>{fishTimers.forEach(clearTimeout);fishTimers=[];fishState='idle';rod.visible=false;bobber.visible=false};
+function renderInv(){
+ const el=$('#invList'),keys=Object.keys(S.inv).filter(k=>S.inv[k]>0);
+ el.innerHTML=keys.length?keys.map(k=>`<div class="invRow"><span>${ITEMS[k]?ITEMS[k][0]:k} ×${S.inv[k]}</span><button type="button" data-give="${k}">送她</button></div>`).join(''):'<p class="hint">背包是空的，去釣魚、種菜、採花吧！</p>';
+ el.querySelectorAll('[data-give]').forEach(b=>b.addEventListener('click',()=>{
+  const k=b.dataset.give;if(!S.inv[k])return;S.inv[k]--;
+  if(ITEMS[k]&&ITEMS[k][1]==='flower'){S.mood=clamp(S.mood+8,0,100);S.aff=clamp(S.aff+3,0,100);speak('哇，是你採的花！好漂亮，謝謝你～')}
+  else{S.hunger=clamp(S.hunger+18,0,100);S.mood=clamp(S.mood+4,0,100);S.aff=clamp(S.aff+3,0,100);speak('這是給我的嗎？看起來好好吃，謝謝你！')}
+  doReact('jump','happy',2400);save();ui();renderInv();
+ }));
+ const dex=$('#playDex');
+ dex.innerHTML=playMode==='fish'?`<div class="mixHead"><strong>🐟 魚圖鑑</strong></div><div class="dexRow">${FISH.map(([k])=>`<span>${ITEMS[k][0]} ×${S.fishDex[k]||0}</span>`).join('')}</div>`:'';
+}
+// fishing rod + bobber + crop sprouts (scene props, hidden unless used)
+const rod=new THREE.Group(),bobber=new THREE.Mesh(new THREE.SphereGeometry(.045,10,8),new THREE.MeshStandardMaterial({color:0xe23b3b,roughness:.4}));
+{const pole=new THREE.Mesh(new THREE.CylinderGeometry(.008,.014,1.7,6),new THREE.MeshStandardMaterial({color:0x8a5a32,roughness:.7}));
+ pole.position.set(0,.75,.55);pole.rotation.x=1.05;rod.add(pole);
+ const lineGeo=new THREE.BufferGeometry().setFromPoints([V(0,1.32,1.28),V(0,.02,1.9)]);
+ rod.add(new THREE.Line(lineGeo,new THREE.LineBasicMaterial({color:0xffffff})));
+ rod.position.set(3.5,.05,13.9);rod.visible=false;scene.add(rod);
+ bobber.position.set(3.5,.02,15.8);bobber.visible=false;scene.add(bobber);}
+const cropGroup=new THREE.Group();scene.add(cropGroup);
+function renderCrop(){
+ cropGroup.clear();const st=S.crop.stage||0;
+ const leafM=new THREE.MeshStandardMaterial({color:0x4c9a4c,roughness:.7}),fruitM=new THREE.MeshStandardMaterial({color:0xe5533b,roughness:.5});
+ for(let i=0;i<6;i++){const x=5.7+(i%3)*.45,z=2.35+Math.floor(i/3)*.5,h=.08+st*.14;
+  const stem=new THREE.Mesh(new THREE.CylinderGeometry(.012,.018,h,5),leafM);stem.position.set(x,h/2,z);cropGroup.add(stem);
+  if(st>=1)for(let j=0;j<3;j++){const lf=new THREE.Mesh(new THREE.SphereGeometry(.05+st*.02,7,5),leafM);
+   lf.scale.set(1.5,.45,.8);lf.position.set(x+Math.cos(j*2.1)*.07,h,z+Math.sin(j*2.1)*.07);lf.rotation.y=j*2.1;cropGroup.add(lf)}
+  if(st>=3){const fr=new THREE.Mesh(new THREE.SphereGeometry(.055,10,8),fruitM);fr.position.set(x+.06,h-.03,z+.04);cropGroup.add(fr)}}
+}
+renderCrop();
+function playUI(){
+ const T={fish:['🎣 釣魚','她會走到碼頭。按「拋竿」等魚上鉤，按鈕變紅時快點拉竿！'],
+  farm:['🥕 種菜',`作物階段：${['種子','發芽','成長','成熟'][S.crop.stage||0]}。澆水讓它長大，成熟就能收成。`],
+  pick:['🌷 採花','她會走到花園。按「採花」採一朵進背包，送給她加好感。']}[playMode];
+ $('#playTitle').textContent=T[0];$('#playDesc').textContent=T[1];
+ const b=$('#playAct');b.classList.remove('bite');
+ b.textContent=playMode==='fish'?(fishState==='wait'?'等待上鉤…':fishState==='bite'?'❗上鉤了！拉竿！':'拋竿')
+  :playMode==='farm'?((S.crop.stage||0)>=3?'收成！':'💧 澆水'):'🌷 採花';
+ renderInv();
+}
+function openPlay(mode){
+ if(asleep()){toast(`${S.name}睡得正熟，明天再玩吧。`);return}
+ playMode=mode;clearFish();
+ ['dress','chat','set'].forEach(id=>$('#'+id).classList.remove('open'));
+ playSheet.classList.add('open');start(mode);playUI();
+}
+$('#playEnd').addEventListener('click',()=>{clearFish();playSheet.classList.remove('open');start('idle')});
+$('#playAct').addEventListener('click',()=>{
+ if(playMode==='fish'){
+  if(fishState==='idle'){fishState='wait';rod.visible=true;bobber.visible=true;speak('拋竿！等魚來……');playUI();
+   fishTimers.push(setTimeout(()=>{fishState='bite';speak('上鉤了！！');playUI();
+    fishTimers.push(setTimeout(()=>{if(fishState==='bite'){clearFish();speak('啊……魚跑掉了。');playUI()}},2200));
+   },2200+R()*3000));}
+  else if(fishState==='bite'){clearFish();
+   let sum=FISH.reduce((a,f)=>a+f[1],0),x=R()*sum,k='mackerel';
+   for(const[fk,w]of FISH){x-=w;if(x<=0){k=fk;break}}
+   S.inv[k]=(S.inv[k]||0)+1;S.fishDex[k]=(S.fishDex[k]||0)+1;
+   speak(`釣到了${ITEMS[k][0]}！放進背包了～`);doReact('jump','happy',2600);save();playUI();}
+  return;
+ }
+ if(playMode==='farm'){
+  if((S.crop.stage||0)>=3){const k=pick(['tomato','carrot','pumpkin','greens']);const n=1+Math.floor(R()*2);
+   S.inv[k]=(S.inv[k]||0)+n;S.crop.stage=0;speak(`收成了${ITEMS[k][0]} ×${n}！又種下新的種子了。`);doReact('jump','happy',2400);}
+  else{S.crop.stage=(S.crop.stage||0)+1;speak(['澆好水了，快快長大～','發芽了！','長大了！再澆一次就成熟。'][S.crop.stage-1]||'澆好水了～');doReact('nod','happy',1800);}
+  renderCrop();save();playUI();return;
+ }
+ if(playMode==='pick'){
+  const k=pick(['hibiscus','sunflower','tulip','daisy','lavender']);
+  S.inv[k]=(S.inv[k]||0)+1;speak(`採到了${ITEMS[k][0]}！`);doReact('shy','happy',2000);save();playUI();
+ }
+});
+
+/* ----- free mix & match on top of the formal outfit system ----- */
+const MIX_PIECES=[['top','上衣'],['bottom','下身'],['shoes','鞋子']];
+const MIX_PALETTE=['#e5537a','#ff8fab','#f2a541','#ffd166','#7bc96f','#2a9d8f','#4fb3bf','#4361ee','#7a5fd0','#ffffff','#8a5a32','#2b2d42'];
+const PATS=[['none','無'],['plaid','格子'],['stripe','條紋'],['floral','碎花'],['lace','蕾絲邊']];
+const mixDiv=document.createElement('div');
+mixDiv.innerHTML=`<div class="mixHead"><strong>🎨 自由搭配</strong><output id="mixName"></output></div>
+<div class="mixBtns"><button id="mixRandom" type="button" style="background:#e5537a">🎲 隨機搭配</button>
+<button id="mixFav" type="button" style="background:#7a5fd0">⭐ 存為最愛</button>
+<button id="coatBig" type="button" style="background:#0e7c86">🧥 穿／脫外套</button></div>
+<div id="mixRows"></div>
+<div class="mixRow"><span>上衣花紋</span><div class="patBtns" id="patTop"></div><span></span></div>
+<div class="mixRow"><span>下身花紋</span><div class="patBtns" id="patBottom"></div><span></span></div>
+<div class="mixHead"><strong>配件</strong></div>
+<div class="accBtns" id="accMixBtns">
+<button type="button" data-acc="bow">🎀 蝴蝶結</button><button type="button" data-acc="glasses">👓 眼鏡</button><button type="button" data-acc="bag">👜 包包</button></div>
+<div class="mixHead"><strong>⭐ 我的最愛</strong></div><div id="favList"></div>`;
+$('#outfits').before(mixDiv);
+$('#mixRows').innerHTML=MIX_PIECES.map(([k,label])=>`<div class="mixRow"><span>${label}</span>
+<div class="mixSw">${MIX_PALETTE.map(c=>`<button type="button" data-p="${k}" data-c="${c}" style="background:${c}" aria-label="${label} ${c}"></button>`).join('')}</div>
+<input type="color" data-p="${k}" value="#e5537a" aria-label="${label}自訂顏色"></div>`).join('');
+for(const[id,key]of[['patTop','patTop'],['patBottom','patBottom']])
+ $('#'+id).innerHTML=PATS.map(([v,l])=>`<button type="button" data-pat="${v}">${l}</button>`).join('');
+
+function patternOverlay(tex,pat){
+ if(!tex||!tex.image||!pat||pat==='none')return tex;
+ const c=tex.image;if(!(c instanceof HTMLCanvasElement))return tex;
+ const x=c.getContext('2d'),W=c.width,H=c.height;
+ x.save();x.globalCompositeOperation='source-atop';
+ if(pat==='plaid'){x.globalAlpha=.35;x.fillStyle='#ffffff';for(let i=0;i<W;i+=64){x.fillRect(i,0,18,H);x.fillRect(0,i,W,18)}
+  x.globalAlpha=.5;x.fillStyle='#2b2d42';for(let i=32;i<W;i+=64){x.fillRect(i,0,4,H);x.fillRect(0,i,W,4)}}
+ else if(pat==='stripe'){x.globalAlpha=.4;x.fillStyle='#ffffff';for(let i=0;i<H;i+=56)x.fillRect(0,i,W,20)}
+ else if(pat==='floral'){let r=7;const rnd=()=>(r=(r*16807)%2147483647)/2147483647;
+  for(let k=0;k<70;k++){const cx=rnd()*W,cy=rnd()*H,sz=10+rnd()*9;x.globalAlpha=.85;x.fillStyle='#ffffff';
+   for(let a=0;a<5;a++){x.beginPath();x.ellipse(cx+Math.cos(a*1.2566)*sz*.6,cy+Math.sin(a*1.2566)*sz*.6,sz*.5,sz*.32,a*1.2566,0,7);x.fill()}
+   x.fillStyle='#ffe9a8';x.beginPath();x.arc(cx,cy,sz*.25,0,7);x.fill()}}
+ else if(pat==='lace'){x.globalAlpha=.9;x.fillStyle='#ffffff';
+  for(let i=0;i<W;i+=36){x.beginPath();x.arc(i+18,H-6,17,Math.PI,0);x.fill()}
+  x.globalAlpha=.35;for(let i=0;i<W;i+=24)for(let j=0;j<H;j+=24){x.beginPath();x.arc(i+12,j+12,3,0,7);x.fill()}}
+ x.restore();tex.needsUpdate=true;return tex;
+}
+let accParts=[];
+function applyAccessories(){
+ if(!vrm||vrm.isBuiltIn)return;
+ accParts.forEach(g=>g.parent&&g.parent.remove(g));accParts=[];
+ const a=S.accMix||{};if(!a.bow&&!a.glasses&&!a.bag)return;
+ const head=vrm.humanoid.getRawBoneNode('head'),chest=vrm.humanoid.getRawBoneNode('chest');
+ const M2=c=>new THREE.MeshStandardMaterial({color:c,roughness:.55});
+ if(a.bow&&head){const g=new THREE.Group();
+  for(const s of[-1,1]){const cone=new THREE.Mesh(new THREE.ConeGeometry(.03,.07,4),M2(0xe5537a));
+   cone.rotation.z=s*1.35;cone.position.x=s*.038;cone.scale.z=.45;g.add(cone)}
+  const knot=new THREE.Mesh(new THREE.SphereGeometry(.022,10,8),M2(0xc93a63));g.add(knot);
+  g.position.set(.085,.15,-.02);g.rotation.y=-.4;head.add(g);accParts.push(g)}
+ if(a.glasses&&head){const g=new THREE.Group();const gm=M2(0x2b2d42);
+  for(const s of[-1,1]){const ring=new THREE.Mesh(new THREE.TorusGeometry(.026,.0035,8,24),gm);ring.position.x=s*.03;g.add(ring);
+   const arm=new THREE.Mesh(new THREE.CylinderGeometry(.003,.003,.11,5),gm);arm.rotation.x=PI/2;arm.position.set(s*.058,.01,.05);g.add(arm)}
+  const bridge=new THREE.Mesh(new THREE.CylinderGeometry(.0035,.0035,.03,5),gm);bridge.rotation.z=PI/2;g.add(bridge);
+  g.position.set(0,.03,-.095);head.add(g);accParts.push(g)}
+ if(a.bag&&chest){const g=new THREE.Group();
+  const bag=new THREE.Mesh(new RoundedBoxGeometry(.17,.14,.06,3,.025),M2(0xf2a541));g.add(bag);
+  const flap=new THREE.Mesh(new RoundedBoxGeometry(.17,.06,.065,3,.02),M2(0xd97f26));flap.position.y=.045;g.add(flap);
+  const strap=new THREE.Mesh(new THREE.TorusGeometry(.13,.008,6,24,PI),M2(0x8a5a32));strap.position.y=.06;g.add(strap);
+  g.position.set(.3,-.3,-.06);g.rotation.y=.25;chest.add(g);accParts.push(g)}
+}
+function applyMix(){
+ if(!vrm||vrm.isBuiltIn)return;
+ applyOutfitToVRM(vrm,S.outfit); // base formal outfit first, mix overrides on top
+ const mx=S.mix;applyAccessories();
+ if(!mx)return;
+ const tmp=new THREE.Color();
+ const tintMats=(mats,hex)=>{for(const m of mats){if(!m)continue;
+  if(m.color){if(!m.userData._baseColor)m.userData._baseColor=m.color.clone();
+   m.color.copy(m.userData._baseColor).multiply(tmp.set(hex))}
+  if(m.shadeColorFactor){if(!m.userData._baseShade)m.userData._baseShade=m.shadeColorFactor.clone();
+   m.shadeColorFactor.copy(m.userData._baseShade).multiply(tmp.set(hex))}}};
+ vrm.scene.traverse(o=>{
+  if(!o.isMesh)return;
+  const mats=o.userData._toonMats?[...(Array.isArray(o.userData._toonMats)?o.userData._toonMats:[o.userData._toonMats]),
+   ...(Array.isArray(o.userData._realMats)?o.userData._realMats:[o.userData._realMats])]:(Array.isArray(o.material)?o.material:[o.material]);
+  const n0=(mats[0]||{}).name||'';
+  if(/Tops?_/i.test(n0)&&/CLOTH/i.test(n0)){ // top = cardigan mesh, forced visible for mix
+   if(mx.top||mx.patTop){o.visible=!S.coatOff;if(mx.top)tintMats(mats,mx.top);
+    if(mx.patTop&&mx.patTop!=='none')for(const m of mats)if(m&&m.map){
+     if(!m.userData._mixBase)m.userData._mixBase=m.map;
+     const key='top'+mx.patTop+(mx.top||'');
+     if(!m.userData._mixTex)m.userData._mixTex={};
+     if(!m.userData._mixTex[key]){const t=recolorTex(m.userData._mixBase,{c:mx.top||'#ffffff'});m.userData._mixTex[key]=patternOverlay(t,mx.patTop)}
+     m.map=m.userData._mixTex[key];if(m.shadeMultiplyTexture!==undefined)m.shadeMultiplyTexture=m.map;m.needsUpdate=true}}}
+  if(/Bottoms?_/i.test(n0)&&/CLOTH/i.test(n0)&&(mx.bottom||mx.patBottom)){
+   o.visible=true;
+   for(const m of mats){if(!m)continue;
+    if(!m.userData._origMap2)m.userData._origMap2=m.map;
+    if(!m.userData._mixTex)m.userData._mixTex={};
+    const key='bot'+(mx.bottom||'')+(mx.patBottom||'');
+    if(!m.userData._mixTex[key]){let t=recolorTex(m.userData._origMap2,{c:mx.bottom||'#b59a72'});
+     t=patternOverlay(t,mx.patBottom);m.userData._mixTex[key]=t}
+    m.map=m.userData._mixTex[key];if(m.color)m.color.set(0xffffff);
+    if(m.shadeMultiplyTexture!==undefined)m.shadeMultiplyTexture=m.map;m.needsUpdate=true}}
+  if(/Shoes?_/i.test(n0)&&/CLOTH/i.test(n0)&&mx.shoes){o.visible=true;tintMats(mats,mx.shoes)}
+ });
+ const skirt=vrm.scene.userData.skirt;
+ if(skirt&&(mx.bottom||mx.patBottom)){
+  skirt.material=fabricCanvas?skirt.material:skirt.material;
+  const sp={c:mx.bottom||'#2f4c80'};
+  if(mx.patBottom==='plaid'){sp.pat='plaid';sp.p2='#ffffff';sp.p3='#2b2d42'}
+  else if(mx.patBottom==='floral'){sp.pat='floral';sp.p2='#ffffff'}
+  else if(mx.patBottom==='stripe'||mx.patBottom==='lace'){sp.pat='floral';sp.p2='#ffffff'}
+  skirt.material=outfitFabricMat(sp);
+  if(mx.patBottom==='stripe'||mx.patBottom==='lace')patternOverlay(skirt.material.map,mx.patBottom);
+ }
+}
+function mixUI(){
+ $('#mixName').textContent=S.mix?'自訂搭配中':'整套造型中';
+ document.querySelectorAll('#mixRows .mixSw button').forEach(b=>
+  b.classList.toggle('on',!!S.mix&&S.mix[b.dataset.p]===b.dataset.c));
+ document.querySelectorAll('#mixRows input[type=color]').forEach(i=>{if(S.mix&&S.mix[i.dataset.p])i.value=S.mix[i.dataset.p]});
+ for(const[id,key]of[['patTop','patTop'],['patBottom','patBottom']])
+  document.querySelectorAll('#'+id+' button').forEach(b=>
+   b.classList.toggle('on',(((S.mix||{})[key])||'none')===b.dataset.pat));
+ document.querySelectorAll('#accMixBtns button').forEach(b=>
+  b.classList.toggle('on',!!(S.accMix||{})[b.dataset.acc]));
+ $('#favList').innerHTML=S.favs.length?S.favs.map((f,i)=>
+  `<div class="favRow"><button type="button" data-fav="${i}">⭐ ${f.name}</button><button type="button" data-favdel="${i}" aria-label="刪除">×</button></div>`).join('')
+  :'<p class="hint">還沒有最愛，搭配好按「存為最愛」。</p>';
+ document.querySelectorAll('[data-fav]').forEach(b=>b.addEventListener('click',()=>{
+  const f=S.favs[+b.dataset.fav];if(!f)return;
+  S.outfit=f.outfit;S.mix=f.mix?{...f.mix}:null;S.accMix={...f.accMix};S.coatOff=!!f.coatOff;
+  syncOutfitUI();applyMix();mixUI();save();speak('換上你存的最愛搭配了！');doReact('jump','happy',2200)}));
+ document.querySelectorAll('[data-favdel]').forEach(b=>b.addEventListener('click',()=>{
+  S.favs.splice(+b.dataset.favdel,1);mixUI();save()}));
+}
+window.__mixUI=mixUI;
+function setMix(patch,say){
+ S.mix={...(S.mix||{}),...patch};applyMix();mixUI();save();
+ if(say&&!asleep()){speak(say);doReact('nod','happy',1800)}
+}
+document.querySelectorAll('#mixRows .mixSw button').forEach(b=>b.addEventListener('click',()=>
+ setMix({[b.dataset.p]:b.dataset.c},'這樣搭好看嗎？')));
+document.querySelectorAll('#mixRows input[type=color]').forEach(i=>i.addEventListener('input',()=>
+ setMix({[i.dataset.p]:i.value})));
+for(const[id,key]of[['patTop','patTop'],['patBottom','patBottom']])
+ document.querySelectorAll('#'+id+' button').forEach(b=>b.addEventListener('click',()=>
+  setMix({[key]:b.dataset.pat},b.dataset.pat==='none'?'花紋拿掉了。':'加上花紋了！')));
+document.querySelectorAll('#accMixBtns button').forEach(b=>b.addEventListener('click',()=>{
+ S.accMix[b.dataset.acc]=S.accMix[b.dataset.acc]?0:1;applyAccessories();mixUI();save();
+ speak(S.accMix[b.dataset.acc]?'戴上這個配件了！':'把配件拿下來了。');doReact('shy','happy',1800)}));
+$('#mixRandom').addEventListener('click',()=>{
+ const c=()=>pick(MIX_PALETTE);
+ setMix({top:c(),bottom:c(),shoes:c(),patTop:pick(PATS)[0],patBottom:pick(PATS)[0]},'隨機搭配！這套怎麼樣？');
+ doReact('jump','happy',2400)});
+$('#mixFav').addEventListener('click',()=>{
+ if(S.favs.length>=12){toast('最愛最多存 12 套，先刪一套吧。');return}
+ const patName={plaid:'格子',stripe:'條紋',floral:'碎花',lace:'蕾絲邊'};
+ const extra=S.mix&&(patName[S.mix.patTop]||patName[S.mix.patBottom]);
+ S.favs.push({name:`自訂搭配 ${S.favs.length+1}${extra?' · '+extra:''}`,outfit:S.outfit,
+  mix:S.mix?{...S.mix}:null,accMix:{...S.accMix},coatOff:!!S.coatOff});
+ mixUI();save();toast('已存為最愛 ⭐')});
+$('#coatBig').addEventListener('click',()=>{
+ S.coatOff=!S.coatOff;syncOutfitUI();applyMix();save();
+ speak(S.coatOff?'把外套脫下來了，這樣比較清爽呢！':'把外套穿回來了。');doReact('nod','happy',1800)});
+mixUI();
+// re-apply mix after the model (re)loads: mountCharacter applies the base outfit
+const _mount0=mountCharacter;
+mountCharacter=function(v){_mount0(v);setTimeout(()=>{applyMix();mixUI()},60)};
+
+/* ----- photo mode: move her to open ground so nothing blocks her face ----- */
+const photoBar=document.createElement('div');photoBar.id='photoBar';photoBar.className='pn';
+photoBar.innerHTML=`<button type="button" data-pose="wave">👋 揮手</button>
+<button type="button" data-pose="shy">😊 害羞</button><button type="button" data-pose="jump">🙌 跳起來</button>
+<button type="button" id="shutter">📸 快門</button><button type="button" id="photoEnd">結束</button>`;
+document.body.appendChild(photoBar);
+const photoPrev=document.createElement('img');photoPrev.id='photoPrev';photoPrev.alt='剛拍的照片，長按可存圖';
+document.body.appendChild(photoPrev);
+let photoPrevState=null;
+const UI_ELS=['#hud','#needs','#bar','#featBar','#focusBtn','#bub','#edBtn'];
+function enterPhoto(){
+ if(asleep()){toast(`${S.name}睡得正熟，明天再拍照吧。`);return}
+ photoPrevState={pos:ch.position.clone(),rot:ch.rotation.y,actK:act.k,
+  cam:camera.position.clone(),tg:controls.target.clone()};
+ ['dress','chat','set'].forEach(id=>$('#'+id).classList.remove('open'));
+ playSheet.classList.remove('open');
+ act={k:'idle',stage:'do',path:[],until:T()+9999,pl:null};prevHips=null;
+ ch.position.set(-.6,0,2.6);ch.rotation.y=Math.atan2(1.8,4.6);
+ camera.position.set(1.2,1.55,7.2);controls.target.set(-.6,1.0,2.6);controls.update();
+ UI_ELS.forEach(s2=>$(s2).style.display='none');
+ photoBar.classList.add('open');photoPrev.style.display='none';
+ speak('拍照囉！我站這裡光線最好～');doReact('wave','happy',3000);
+}
+function exitPhoto(){
+ photoBar.classList.remove('open');
+ UI_ELS.forEach(s2=>$(s2).style.display='');
+ if(photoPrevState){ch.position.copy(photoPrevState.pos);ch.rotation.y=photoPrevState.rot;
+  camera.position.copy(photoPrevState.cam);controls.target.copy(photoPrevState.tg);controls.update();
+  start('idle',{quiet:true});photoPrevState=null}
+}
+photoBar.querySelectorAll('[data-pose]').forEach(b=>b.addEventListener('click',()=>{
+ doReact(b.dataset.pose,'happy',3200);
+ speak({wave:'嗨～看這邊！',shy:'這樣……好看嗎？',jump:'耶！'}[b.dataset.pose])}));
+$('#photoEnd').addEventListener('click',exitPhoto);
+$('#shutter').addEventListener('click',()=>{
+ if(composer)composer.render();else renderer.render(scene,camera);
+ const url=canvas.toDataURL('image/png');
+ photoPrev.src=url;photoPrev.style.display='block';
+ const a=document.createElement('a');a.href=url;a.download='xiaoyou-photo.png';a.click();
+ toast('拍好了！照片已下載，右下角預覽可長按存圖。');speak('拍好了嗎？給我看看～');
+});
+
+featBar.querySelectorAll('button').forEach(b=>b.addEventListener('click',()=>{
+ const a=b.dataset.f;
+ if(a==='fish'||a==='farm'||a==='pick'){openPlay(a);return}
+ if(a==='photo'){enterPhoto();return}
+ const orig=document.querySelector(`#bar button[data-a="${a}"]`);if(orig)orig.click();
+}));
+try{if(!localStorage.getItem('island-girl-feat1')){localStorage.setItem('island-girl-feat1','1');
+ setTimeout(()=>toast('✨ 新功能：釣魚、種菜、採花、自由搭配、拍照都在主畫面大按鈕！'),1600)}}catch(e){}
+if(TEST)window.__feat={openPlay,enterPhoto,exitPhoto,applyMix,setMix,mixUI,playUI,
+ get fishState(){return fishState},setFishState:v=>{fishState=v},S,ch};
+
+
+/* ----- 角色編輯器：體型 / 面部 / 髮型 / 服裝（設定存 S.editor，首次自動讀入原型設定） ----- */
+const ED_CSS=`#edBtn{position:fixed;left:12px;bottom:calc(198px + env(safe-area-inset-bottom));z-index:6;min-height:50px;padding:0 18px;border:0;border-radius:24px;background:#7a5fd0;color:#fff;font-weight:800;font-size:16px;cursor:pointer;box-shadow:0 6px 20px rgba(0,0,0,.25)}
+#editor .tabs{display:flex;gap:6px;margin-bottom:8px}#editor .tabs button{flex:1;min-height:46px;border:1px solid var(--line);border-radius:12px;background:transparent;font-weight:800;cursor:pointer}
+#editor .tabs button.on{background:var(--sea);color:#fff;border-color:var(--sea)}
+#editor .tabPage{display:none;overflow-y:auto}#editor .tabPage.on{display:block}
+#editor input[type=range]{width:100%;height:36px;accent-color:var(--sea);cursor:pointer}
+#editor .cup{display:flex;justify-content:space-between;color:var(--soft);font-size:12px;padding:0 2px}
+#editor .swatches{display:flex;gap:8px;flex-wrap:wrap;margin:6px 0 12px}
+#editor .swatches button{width:42px;height:42px;border-radius:50%;border:2px solid rgba(0,0,0,.2);cursor:pointer}
+#editor .swatches button.on{border-color:#e5537a;box-shadow:0 0 0 2px #e5537a}
+#editor .edBtns{display:flex;gap:6px;margin-top:10px}#editor .edBtns button{flex:1;min-height:50px;border:0;border-radius:14px;color:#fff;font-weight:800;cursor:pointer}
+#viewBtns{position:fixed;left:12px;top:170px;z-index:6;display:none;flex-direction:column;gap:6px}
+#viewBtns.open{display:flex}
+@media(max-width:600px){#editor{height:46vh}}#viewBtns button{min-height:44px;padding:0 14px;border:0;border-radius:12px;background:var(--sea);color:#fff;font-weight:700;cursor:pointer}`;
+const _es=document.createElement('style');_es.textContent=ED_CSS;document.head.appendChild(_es);
+const edBtn=document.createElement('button');edBtn.id='edBtn';edBtn.type='button';edBtn.textContent='✏️ 編輯';
+document.body.appendChild(edBtn);
+const viewBtns=document.createElement('div');viewBtns.id='viewBtns';
+viewBtns.innerHTML=['front|正面','side|側面','back|背面'].map(x=>{const[v,l]=x.split('|');
+ return `<button type="button" data-view="${v}">${l}</button>`}).join('');
+document.body.appendChild(viewBtns);
+const edSheet=document.createElement('div');edSheet.id='editor';edSheet.className='sheet pn';
+const ED_SLIDERS=[['bust','胸部大小',60,200,5],['height','身高',35,65,1],['waist','腰圍',35,65,1],
+ ['hip','臀部',35,65,1],['leg','腿長',35,65,1],['head','頭部比例',35,65,1]];
+edSheet.innerHTML=`<header><h3>角色編輯</h3><button class="x" id="edClose" aria-label="關閉">關閉</button></header>
+<div class="tabs">${[['body','體型'],['face','面部'],['hair','髮型'],['outfit','服裝']]
+ .map(([t,l],i)=>`<button type="button" data-tab="${t}" class="${i?'':'on'}">${l}</button>`).join('')}</div>
+<div class="tabPage on" id="edtab-body">
+ ${ED_SLIDERS.map(([k,l,mn,mx,st])=>`<div class="row" style="margin:8px 0"><label for="ed-${k}">${l} <output id="edv-${k}"></output></label>
+ <input id="ed-${k}" type="range" min="${mn}" max="${mx}" step="${st}">
+ ${k==='bust'?'<div class="cup"><span>A</span><span>B</span><span>C</span><span>D</span><span>E</span><span>F</span></div>':''}</div>`).join('')}
+ <div class="edBtns"><button id="edReset" type="button" style="background:#8a94a6">重設</button>
+ <button id="edApply" type="button" style="background:var(--accent)">確認套用</button></div></div>
+<div class="tabPage" id="edtab-face">
+ <div class="row"><label>人物質感</label><div class="seg" id="edLook">
+ <button type="button" data-l="real">半寫實</button><button type="button" data-l="toon">動漫卡通</button></div></div>
+ <div class="row"><label>眼睛顏色</label><div class="swatches" id="edsw-eye"></div></div>
+ <div class="row"><label>唇色</label><div class="swatches" id="edsw-lip"></div></div></div>
+<div class="tabPage" id="edtab-hair">
+ <div class="row"><label>髮型</label><div class="seg" id="edHair">
+ <button type="button" data-h="long">及腰長直髮</button><button type="button" data-h="bob">原本短髮</button></div></div>
+ <div class="row"><label>髮色</label><div class="swatches" id="edsw-hair"></div></div></div>
+<div class="tabPage" id="edtab-outfit">
+ <p class="hint">整套造型、自由搭配、花紋、配件都在造型頁。</p>
+ <div class="edBtns"><button id="edGoDress" type="button" style="background:#e5537a">👗 去造型頁</button></div></div>`;
+document.body.appendChild(edSheet);
+const ED_SW={
+ hair:[['黑','#23242c',[1,1,1]],['深棕','#4a3220',[1.9,1.25,.8]],['栗棕','#7a4a28',[2.6,1.6,.95]],['亞麻','#a8895a',[3.2,2.5,1.7]],['霧藍','#5a6f9e',[1.1,1.4,2.4]],['粉','#c98aa4',[2.6,1.5,1.9]]],
+ eye:[['深棕','#4a2c1c',[1,1,1]],['琥珀','#a06828',[1.5,1.05,.55]],['綠','#3f7a52',[.55,1.25,.7]],['藍','#3c5f9e',[.5,.75,1.6]],['灰','#7d8590',[.9,.95,1.05]]],
+ lip:[['自然粉','#d98a94',[1,1,1]],['玫瑰','#c04a62',[1.25,.62,.75]],['裸色','#c9a189',[1.1,.95,.85]],['珊瑚','#e07a5f',[1.3,.8,.6]]]};
+function applyEditorStyle(){
+ if(!vrm||vrm.isBuiltIn)return;
+ const mats={hair:[],iris:[],lip:[]};
+ vrm.scene.traverse(o=>{if(!o.isMesh)return;
+  const ms=o.userData._toonMats?[...(Array.isArray(o.userData._toonMats)?o.userData._toonMats:[o.userData._toonMats]),
+   ...(Array.isArray(o.userData._realMats)?o.userData._realMats:[o.userData._realMats])]:(Array.isArray(o.material)?o.material:[o.material]);
+  for(const m of ms){if(!m)continue;const n=m.name||'';
+   if(/Hair_00_HAIR/i.test(n))mats.hair.push(m);
+   if(/EyeIris/i.test(n))mats.iris.push(m);
+   if(/FaceMouth/i.test(n))mats.lip.push(m)}});
+ const tint=(list,rgb)=>{for(const m of list)if(m.color)m.color.setRGB(...rgb)};
+ tint(mats.hair,ED_SW.hair[S.editor.hair][2]);
+ tint(mats.iris,ED_SW.eye[S.editor.eye][2]);
+ tint(mats.lip,ED_SW.lip[S.editor.lip][2]);
+ // procedural long-hair ribbons follow hair colour too
+ vrm.scene.traverse(o=>{if(o.isMesh&&o.material&&o.material.userData&&o.material.userData._ribbonBase){
+  const base=o.material.userData._ribbonBase,t=ED_SW.hair[S.editor.hair][2];
+  o.material.color.setRGB(base.r*t[0],base.g*t[1],base.b*t[2])}});
+}
+function edUI(){
+ const cup=p=>p<80?'A':p<95?'B':p<115?'C':p<140?'D':p<170?'E':'F';
+ for(const[k]of ED_SLIDERS){const r=$('#ed-'+k),o=$('#edv-'+k);
+  if(r)r.value=S.editor[k];
+  if(o)o.textContent=k==='bust'?cup(S.editor.bust)+' · '+S.editor.bust+'%':S.editor[k]+'%'}
+ for(const k in ED_SW){const box=$('#edsw-'+k);if(box)[...box.children].forEach((b,i)=>b.classList.toggle('on',i===S.editor[k]))}
+ document.querySelectorAll('#edLook button').forEach(b=>b.classList.toggle('on',b.dataset.l===(S.look||'real')));
+ document.querySelectorAll('#edHair button').forEach(b=>b.classList.toggle('on',b.dataset.h===(S.hairStyle||'long')));
+}
+for(const[k]of ED_SLIDERS)$('#ed-'+k).addEventListener('input',e=>{
+ S.editor[k]=parseFloat(e.target.value);
+ if(k==='bust'){S.bustScale=S.editor.bust/100;syncOutfitUI()}
+ save();edUI();reshapeVRM();
+});
+for(const k in ED_SW){const box=$('#edsw-'+k);
+ ED_SW[k].forEach(([name,css],i)=>{const b=document.createElement('button');
+  b.type='button';b.title=name;b.setAttribute('aria-label',name);b.style.background=css;
+  b.addEventListener('click',()=>{S.editor[k]=i;save();applyEditorStyle();edUI()});
+  box.appendChild(b)})}
+document.querySelectorAll('#edLook button').forEach(b=>b.addEventListener('click',()=>{
+ S.look=b.dataset.l;save();syncLookUI();if(vrm)setLookOn(vrm,S.look);edUI()}));
+document.querySelectorAll('#edHair button').forEach(b=>b.addEventListener('click',()=>{
+ S.hairStyle=b.dataset.h;save();syncHairUI();if(vrm)setHairStyleOn(vrm,S.hairStyle);edUI()}));
+document.querySelectorAll('#editor .tabs button').forEach(b=>b.addEventListener('click',()=>{
+ document.querySelectorAll('#editor .tabs button').forEach(x=>x.classList.toggle('on',x===b));
+ document.querySelectorAll('#editor .tabPage').forEach(x=>x.classList.toggle('on',x.id==='edtab-'+b.dataset.tab))}));
+$('#edReset').addEventListener('click',()=>{
+ S.editor={...EDITOR_DEF};S.bustScale=S.editor.bust/100;save();syncOutfitUI();edUI();reshapeVRM();applyEditorStyle()});
+$('#edGoDress').addEventListener('click',()=>{closeEditor();
+ const o=document.querySelector('#bar button[data-a="dress"]');if(o)o.click()});
+let edCamSave=null;
+function openEditor(){
+ ['dress','chat','set'].forEach(id=>$('#'+id).classList.remove('open'));
+ playSheet.classList.remove('open');
+ edSheet.classList.add('open');viewBtns.classList.add('open');edUI();
+ if(!edCamSave)edCamSave={pos:camera.position.clone(),tg:controls.target.clone()};
+ const dir=camera.position.clone().sub(ch.position);dir.y=0;
+ if(dir.lengthSq()<.01)dir.set(0,0,1);dir.normalize();
+ const dist=innerWidth<=600?5.35:4.8;
+ camera.position.set(ch.position.x+dir.x*dist,1.32,ch.position.z+dir.z*dist);
+ controls.target.set(ch.position.x,.3,ch.position.z);controls.update();
+}
+function closeEditor(){
+ edSheet.classList.remove('open');viewBtns.classList.remove('open');
+ if(edCamSave){camera.position.copy(edCamSave.pos);controls.target.copy(edCamSave.tg);controls.update();edCamSave=null}
+}
+edBtn.addEventListener('click',()=>edSheet.classList.contains('open')?closeEditor():openEditor());
+$('#edClose').addEventListener('click',closeEditor);
+$('#edApply').addEventListener('click',()=>{closeEditor();speak('這樣好看嗎？');doReact('shy','happy',2200)});
+viewBtns.querySelectorAll('button').forEach(b=>b.addEventListener('click',()=>{
+ const ry=ch.rotation.y,dist=innerWidth<=600?5.35:4.8;
+ const a={front:ry+PI,side:ry+PI/2,back:ry}[b.dataset.view];
+ camera.position.set(ch.position.x+Math.sin(a)*dist,1.32,ch.position.z+Math.cos(a)*dist);
+ controls.target.set(ch.position.x,.3,ch.position.z);controls.update()}));
+edUI();
+const _mount1=mountCharacter;
+mountCharacter=function(v){_mount1(v);setTimeout(()=>{reshapeVRM();applyEditorStyle();edUI()},80)};
+if(TEST)window.__editor={openEditor,closeEditor,edUI,applyEditorStyle,get params(){return S.editor}};
 
 /* ---------- boot ---------- */
 const pg=$('#pg i'),pgt=$('#pgt');
