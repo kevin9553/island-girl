@@ -70,7 +70,7 @@ button:focus-visible,input:focus-visible{outline:3px solid var(--accent);outline
 </div>
 <button id="skip">讓她睡到早上</button>
 <button id="focusBtn" type="button" aria-label="回到小悠">◎ 回到小悠</button>
-<div id="hint" role="status">單指拖曳轉畫面 · 雙指縮放<br>找不到小悠時，點右下角「回到小悠」</div>
+<div id="hint" role="status">點她身體試試：臉頰、手、頭髮、腰、嘴巴都有反應<br>長按臉頰捏臉 · 點肚子抱抱親親 · 拖曳轉畫面</div>
 <div id="toast" class="pn"></div>
 
 <style>
@@ -1283,6 +1283,18 @@ function hairSim(v,dt,lying){
 }
 function attachAccessories(v){
  accMeshes=[];
+ if(v&&!v.isBuiltIn&&v.humanoid&&!v.scene.userData.blushGroup){
+  const head0=v.humanoid.getRawBoneNode('head');
+  if(head0){
+   const bg=new THREE.Group();bg.name='BlushGroup';
+   const bm=new THREE.MeshBasicMaterial({color:0xff8fab,transparent:true,opacity:0,depthWrite:false});
+   for(const sd of[1,-1]){
+    const b=new THREE.Mesh(new THREE.CircleGeometry(.023,20),bm);
+    b.position.set(sd*.052,.030,-.082);b.rotation.y=Math.PI-sd*.45;b.scale.set(1,.62,1);bg.add(b);
+   }
+   head0.add(bg);v.scene.userData.blushGroup=bg;v.scene.userData.blushMat=bm;
+  }
+ }
  // Round-2 refine: procedural long straight black hair + pink hibiscus for the VRM model,
  // matching the selected design (long hair to waist, flower by the ear, no hat by default).
  // Attached to the raw head bone; VRM0 bone-local axes: -z front, +z back, +y up (verified by render).
@@ -1709,7 +1721,7 @@ const OUT3D={
  sundress:{skirt:{top:.98,bot:.46,flare:.26,pleats:26,c:'#f6f8fb'}},
  swimwear:{noShoes:1,skirt:{top:.90,bot:.79,flare:.55,ruffle:30,c:'#ff8576'}},
  sailor:{skirt:{top:.97,bot:.67,flare:.3,pleats:22,c:'#2f4c80'}},
- yukata:{skirt:{top:1.02,bot:.13,flare:.08,legW:.55,c:'#ffd0dc',pat:'floral',p2:'#e05587'}},
+ yukata:{skirt:{top:1.02,bot:.13,flare:.04,legW:.55,c:'#ffd0dc',pat:'floral',p2:'#e05587'}},
  sunset:{skirt:{top:.97,bot:.55,flare:.32,pleats:24,c:'#fbf3e3'}},
  lagoon:{shorts:{c:'#d9c6a4'}},
  strapless_beach:{noShoes:1,shorts:{c:'#8fd3e8'}},
@@ -1797,61 +1809,139 @@ function outfitFabricMat(sp,real){
  return m;
 }
 function bodyMeshes(v){const r=[];v.scene.traverse(o=>{if(o.isSkinnedMesh){const ms=Array.isArray(o.material)?o.material:[o.material];if(ms.some(m=>m&&/Body_00_SKIN/.test(m.name||'')))r.push(o)}});return r}
-function buildSkirt(v,sp){
+/* Skirt fit (Kevin: "裙子不合身"): the skirt used to flare straight from the waist
+   with 5%+11mm clearance and no allowance for the editor's bone scales, so with his
+   waist 37 / hip 44 the waistband floated ~14mm off his waist and the hips ~40mm.
+   Now the target profile is the body's RENDERED profile under the current editor
+   settings (waist/hip/leg/curve scales applied to the body vertices' own weights),
+   the waist/hip zone gets only ~6-9mm ease, flare starts below the hip line,
+   pleats fold outward only (valleys never cut into the body), and each skirt vertex
+   is pre-divided by its own skinning scale so it lands on that target. reshapeVRM
+   rebuilds the skirt, so dragging waist/hip/leg sliders refits it live. */
+function skirtBoneScales(){
+ const cv=!!S.curveFit,ed=S.editor||{waist:50,hip:50};
+ const hipK=1+(ed.hip-50)*.003,waistK=1+(ed.waist-50)*.003;
+ const hip=cv?{x:1.06*hipK,z:1.05*hipK}:{x:1.02*hipK,z:1.02*hipK};
+ const spine=cv?{x:.92*waistK,z:.95*waistK}:{x:.97*waistK,z:.98*waistK};
+ const T=cv?1.07:1.04;
+ return{hip,spine,leg:{x:hip.x*T,z:hip.z*T},lower:{x:hip.x*1.03,z:hip.z*1.03},one:{x:1,z:1}};
+}
+function buildSkirt(v,sp,keepMat){
  const bodies=bodyMeshes(v);if(!bodies.length)return null;const bm=bodies[0];
  const sk=bm.skeleton,bi=n=>{const raw=v.humanoid.getRawBoneNode(n);return raw?sk.bones.indexOf(raw):-1};
  const iH=bi('hips'),iL=bi('leftUpperLeg'),iR=bi('rightUpperLeg'),iS=bi('spine');if(iH<0)return null;
- // Elliptical body profile per height row (bind space): half-width + front/back depth.
- // The old circular, radius-never-shrinks cone read as a stiff lampshade with a shelf
- // at the waist; following the body's ellipse lets the skirt hug the waist/hips and
- // drape in toward the thighs before flaring to the hem.
- const P=bm.geometry.attributes.position,NA=96,top=sp.top,bot=sp.bot,len=top-bot;
- const NR=Math.max(10,Math.round(len/.016));
- let zc=0,zn=0;for(let i=0;i<P.count;i++){const y=P.getY(i);if(Math.abs(y-.9)<.03){zc+=P.getZ(i);zn++}}zc=zn?zc/zn:0;
- // rows: two waistband rows above the top, the skirt rows, one inner hem fold row
+ const BS=skirtBoneScales();
+ const scaleOf=name=>/Hips/.test(name)?BS.hip:/Spine/.test(name)?BS.spine:/UpperLeg/.test(name)?BS.leg:/LowerLeg/.test(name)?BS.lower:BS.one;
+ const originX=name=>/L_(Upper|Lower)Leg/.test(name)?-.072:/R_(Upper|Lower)Leg/.test(name)?.072:0;
+ const P=bm.geometry.attributes.position,SI=bm.geometry.attributes.skinIndex,SW=bm.geometry.attributes.skinWeight;
+ const NA=96,top=sp.top,bot=sp.bot,len=top-bot,hipY=.86;
+ const NR=Math.max(12,Math.round(len/.014));
+ let zc=0,zn=0;for(let i=0;i<P.count;i++){const y=P.getY(i);if(Math.abs(y-.9)<.03&&Math.abs(P.getX(i))<.15){zc+=P.getZ(i);zn++}}zc=zn?zc/zn:0;
+ // rendered coordinate of a body vertex under the editor bone scales (bind pose)
+ const rendered=(i,axis)=>{
+  const p=axis==='x'?P.getX(i):P.getZ(i);let r=0;
+  for(let k=0;k<4;k++){const w=SW.getComponent(i,k);if(w<.001)continue;
+   const name=sk.bones[SI.getComponent(i,k)].name,s=scaleOf(name)[axis];
+   const o=axis==='x'?originX(name):0;r+=w*((o?o*BS.hip.x:0)+(p-o)*s)}
+  return r;
+ };
  const rows=[];
- rows.push({y:top+.034,t:0,band:1,k:.96});rows.push({y:top+.017,t:0,band:1,k:.985});
+ rows.push({y:top+.034,t:0,band:1});rows.push({y:top+.017,t:0,band:1});
  for(let r=0;r<=NR;r++){const t=r/NR;rows.push({y:top-len*t,t})}
- rows.push({y:bot+.018,t:1,inner:1,k:.88});
- for(const row of rows){
-  let rx=0,rzF=0,rzB=0;
-  for(let i=0;i<P.count;i++){
-   const y=P.getY(i);if(Math.abs(y-row.y)>.026)continue;
-   const x=P.getX(i),z=P.getZ(i)-zc;if(Math.abs(x)>.3)continue; // skip T-posed arms
-   if(Math.abs(x)>rx)rx=Math.abs(x);
-   if(-z>rzF)rzF=-z; if(z>rzB)rzB=z;
-  }
-  row.rx=rx;row.rzF=rzF;row.rzB=rzB;
+ rows.push({y:bot+.018,t:1,inner:1});
+ // Body vertex rings are sparse (~3cm apart): sampling a narrow window at a row
+ // can miss the thigh ring entirely and that row collapses into the body (qipao
+ // slit). Bin the rendered profile by height and interpolate between bins instead.
+ const cand={rx:[],rzF:[],rzB:[]};
+ for(let i=0;i<P.count;i++){
+  const x=P.getX(i),z=P.getZ(i),y=P.getY(i);
+  if(Math.abs(x)>.055&&Math.abs(x)<.2)cand.rx.push([y,Math.abs(rendered(i,'x'))]);
+  if(Math.abs(x)<.075){const rz=rendered(i,'z');const d=z<zc?zc-rz:rz-zc;
+   if(d>.035)cand[z<zc?'rzF':'rzB'].push([y,d])}
  }
- for(const k of['rx','rzF','rzB']){ // fill gaps, then smooth vertically
-  let last=.12;for(const row of rows){if(row[k]>.02)last=row[k];else row[k]=last}
-  for(let pass=0;pass<2;pass++)for(let r=1;r<rows.length-1;r++)
-   rows[r][k]=(rows[r-1][k]+rows[r][k]*2+rows[r+1][k])/4;
+ // upper envelope with a slope allowance: a wider ring 3cm away must not inflate
+ // the waist, but a missing ring at this exact height must not collapse the row
+ const profAt=(k,y)=>{
+  let best=0;
+  for(const[cy,cv]of cand[k]){const d=Math.abs(cy-y);if(d<.06)best=Math.max(best,cv-.35*d)}
+  return best||.1;
+ };
+ for(const row of rows){row.rx=profAt('rx',row.y);row.rzF=profAt('rzF',row.y);row.rzB=profAt('rzB',row.y)}
+ for(const k of['rx','rzF','rzB']){ // fill sampling dips, light smooth, never shave peaks
+  const src=rows.map(r=>r[k]);
+  rows.forEach((r,i)=>{
+   // only fill true valleys (both sides higher); a waist narrowing upward is real
+   const left=src.slice(Math.max(0,i-3),i),right=src.slice(i+1,i+4);
+   const valley=(left.length&&right.length)?Math.min(Math.max(...left),Math.max(...right))*.97:0;
+   r[k]=Math.max(src[i],valley);
+   if(i>0&&i<rows.length-1)r[k]=Math.max(r[k]*.995,(src[i-1]+src[i]*2+src[i+1])/4);
+  });
  }
+ const topRow=rows[2];
+ for(const r of rows)if(r.band){r.rzF=Math.min(r.rzF,topRow.rzF+.003);r.rzB=Math.min(r.rzB,topRow.rzB+.003);r.rx=Math.min(r.rx,topRow.rx)}
+ const hipRx=Math.max(...rows.filter(r=>r.y>.78&&r.y<.92).map(r=>r.rx),.1);
+ const hipRz=Math.max(...rows.filter(r=>r.y>.78&&r.y<.92).map(r=>Math.max(r.rzF,r.rzB)),.06);
+ const column=sp.flare<.12;
  const pos=[],uv=[],col=[],si=[],sw=[],idx=[];
  const maxW=sp.legW?sp.legW*1.35:(len>.5?.72:.88);
- rows.forEach((row,ri)=>{
-  const t=row.t,flare=sp.flare*len*Math.pow(t,1.5);
+ rows.forEach(row=>{
+  const t=row.t;
+  row.below=Math.min(1,Math.max(0,(hipY-row.y)/Math.max(.12,hipY-bot)));
+  const flare=sp.flare*len*Math.pow(row.below,1.35);
+  const ease=(row.band?.006:.0085+.002*row.below)+(column&&!row.band?.004:0);
+  row.baseRx=row.rx+ease+flare;
+  row.baseRzF=row.rzF+ease+flare*.78;
+  row.baseRzB=row.rzB+ease+flare*.78;
+  if(column&&!row.band){const cf=.72+.28*row.below;
+   row.baseRx=Math.max(row.baseRx,hipRx*(.88-.1*t)*cf);
+   row.baseRzF=Math.max(row.baseRzF,hipRz*(.82-.08*t)*cf);
+   row.baseRzB=Math.max(row.baseRzB,hipRz*(.82-.08*t)*cf)}
+ });
+ // limit silhouette slope between rows so profile sampling steps (yukata calf)
+ // don't show as a ledge; waist->hip and hip->hem slopes stay well under this
+ for(const k of['baseRx','baseRzF','baseRzB']){
+  const lim=.007;
+  for(let i=1;i<rows.length;i++){if(rows[i].inner)continue;
+   rows[i][k]=Math.min(rows[i][k],rows[i-1][k]+lim)}
+  for(let i=rows.length-2;i>=0;i--){if(rows[i+1].inner)continue;
+   rows[i][k]=Math.min(rows[i][k],rows[i+1][k]+lim)}
+ }
+ rows.forEach(row=>{
+  const t=row.t,below=row.below;
   for(let a=0;a<=NA;a++){
    const u=a/NA,ang=u*2*Math.PI,sa=Math.sin(ang),ca=Math.cos(ang);
-   let rx=(row.rx*1.05+.011+flare),rz=((ca>=0?row.rzF:row.rzB)*1.05+.010+flare*.78);
+   let rx=row.baseRx;
+   let rz=ca>=0?row.baseRzF:row.baseRzB;
    let shade=row.band?.55:(row.inner?.4:.93+.07*Math.min(1,t*3));
    let y=row.y;
-   if(sp.pleats){const ph=Math.abs(((u*sp.pleats)%1)-.5)*2; // 0 valley .. 1 ridge
-    const amp=1+.085*t*(ph-.5);rx*=amp;rz*=amp;shade*=.84+.16*ph;
+   if(sp.pleats){const ph=Math.abs(((u*sp.pleats)%1)-.5)*2; // 0 valley .. 1 ridge, folds outward only
+    const out=(.0015+.0085*Math.pow(t,1.2))*ph;rx+=out;rz+=out*.8;shade*=.8+.2*ph;
     y+=.009*t*t*t*(ph-.5)}
    if(sp.ruffle){const w=Math.sin(u*sp.ruffle*2*Math.PI);
-    const amp=1+.075*t*t*w;rx*=amp;rz*=amp;shade*=.92+.08*w;y+=.011*t*t*w}
-   if(row.k){rx*=row.k;rz*=row.k}
-   pos.push(sa*rx,y,-ca*rz+zc);uv.push(u,t);col.push(shade,shade,shade);
-   // smooth weights: waistband partly follows the (narrower) spine, hem drapes
+    const out=.007*t*t*(.5+.5*w);rx+=out;rz+=out;shade*=.92+.08*w;y+=.011*t*t*w}
+   if(row.inner){rx*=.92;rz*=.92}
+   // weights: waistband follows the waist (spine), hip zone mostly hips, hem drapes
    // over both thighs so sitting covers the lap instead of thighs poking through
-   const legW=Math.min(.9,Math.pow(t,.6)*maxW*1.15*(.72+.28*Math.abs(sa))*(ca>0?1.4:.92));
+   let legW=Math.min(.9,Math.pow(t,.6)*maxW*1.15*(.72+.28*Math.abs(sa))*(ca>0?1.4:.92));
+   legW*=ca>0?1:.35+.65*below;
    const shareL=Math.min(1,Math.max(0,.5-sa*1.5));
-   const spineW=(iS>=0&&t<.22)?(row.band?.35:.35*(1-t/.22)):0;
+   const spineW=(iS>=0&&t<.22)?(row.band?.55:.45*(1-t/.22)):0;
    const hipW=Math.max(0,1-legW-spineW);
+   const legWL=legW*shareL,legWR=legW*(1-shareL);
+   // pre-divide by this vertex's own skinning scale/offset so the rendered skirt
+   // lands on the target profile whatever the editor waist/hip/leg settings are
+   const sx=hipW*BS.hip.x+spineW*BS.spine.x+legW*BS.leg.x;
+   const ox=(legWL*-.072+legWR*.072)*(BS.hip.x-BS.leg.x);
+   const sz=hipW*BS.hip.z+spineW*BS.spine.z+legW*BS.leg.z;
+   // body cross-sections are superellipses, not ellipses: a plain ellipse cuts
+   // into the diagonal hip/waist and the body pokes through there. Blend back
+   // to a round ellipse at the hem.
+   const se=2/(3.1-1.1*below);
+   const tx=Math.sign(sa)*Math.pow(Math.abs(sa),se)*rx;
+   const tz=-Math.sign(ca)*Math.pow(Math.abs(ca),se)*rz;
+   pos.push((tx-ox)/sx,y,(zc+tz)/sz);uv.push(u,t);col.push(shade,shade,shade);
    si.push(iH,iL,iR,spineW>0?iS:iH);
-   sw.push(hipW,legW*shareL,legW*(1-shareL),spineW);
+   sw.push(hipW,legWL,legWR,spineW);
   }
  });
  const C=NA+1;for(let r=0;r<rows.length-1;r++)for(let a=0;a<NA;a++){const i=r*C+a;idx.push(i,i+C,i+1,i+1,i+C,i+C+1)}
@@ -1860,8 +1950,15 @@ function buildSkirt(v,sp){
  g.setAttribute('color',new THREE.Float32BufferAttribute(col,3));
  g.setAttribute('skinIndex',new THREE.Uint16BufferAttribute(si,4));
  g.setAttribute('skinWeight',new THREE.Float32BufferAttribute(sw,4));g.setIndex(idx);g.computeVertexNormals();
- const m=new THREE.SkinnedMesh(g,outfitFabricMat(sp));m.name='OutfitSkirt';m.frustumCulled=false;m.castShadow=true;m.receiveShadow=true;
+ const m=new THREE.SkinnedMesh(g,keepMat||outfitFabricMat(sp));m.name='OutfitSkirt';m.frustumCulled=false;m.castShadow=true;m.receiveShadow=true;
  bm.parent.add(m);m.bind(sk,bm.bindMatrix);return m;
+}
+function refitSkirt(v){
+ if(!v||v.isBuiltIn)return;const ud=v.scene.userData;
+ if(!ud.skirt||!ud.skirtSpec)return;
+ const mat=ud.skirt.material;
+ ud.skirt.parent&&ud.skirt.parent.remove(ud.skirt);ud.skirt.geometry.dispose();
+ ud.skirt=buildSkirt(v,ud.skirtSpec,mat);
 }
 function applyOutfit3D(v,id){
  if(!v||v.isBuiltIn||S.modelMode!=='vrm')return;
@@ -1893,6 +1990,7 @@ function applyOutfit3D(v,id){
  });
  // skirt
  if(ud.skirt){ud.skirt.parent&&ud.skirt.parent.remove(ud.skirt);ud.skirt.geometry.dispose();ud.skirt=null}
+ ud.skirtSpec=spec.skirt||null;
  if(spec.skirt)ud.skirt=buildSkirt(v,spec.skirt);
 }
 
@@ -2390,7 +2488,7 @@ function shapeVRM(v){
 }
 function reshapeVRM(){
  if(!vrm||vrm.isBuiltIn)return;
- shapeVRM(vrm);const w=V();vrm.update(0);
+ shapeVRM(vrm);refitSkirt(vrm);const w=V();vrm.update(0);
  vrm.humanoid.getRawBoneNode('hips').getWorldPosition(w);hipsRest=w.y-ch.position.y-yOff;
 }
 
@@ -2735,7 +2833,44 @@ function overlay(r,k,t){
  else if(k==='jump'){r.leftUpperArm=[0,0,.95];r.rightUpperArm=[0,0,-.95];r.leftLowerArm=[0,0,.3];r.rightLowerArm=[0,0,-.3];r._curl=.12}
  else if(k==='shy'){r.head=[.15,0,.18];r.neck=[.05,0,.06];r.leftUpperArm=[-.55,0,-1.2];r.rightUpperArm=[-.55,0,1.2];r.leftLowerArm=[0,-1.3,0];r.rightLowerArm=[0,1.3,0];r._curl=.5}
  else if(k==='nod'){r.head=[.12+.1*Math.sin(t*8),0,0]}
+ else if(TOUCH_POSE[k])TOUCH_POSE[k](r,t);
 }
+const _mix=(r,b,t,e)=>{const c=r[b]||[0,0,0];r[b]=c.map((v,i)=>v+(t[i]-v)*e)};
+const TOUCH_POSE={
+ poke(r,t){const sd=react.side||1,e=reactEnv();r.head=[.04,-sd*.22*e,sd*.16*e];r.neck=[0,-sd*.1*e,0];
+  if(sd>0){_mix(r,'leftUpperArm',[-.7,0,-.78],e);_mix(r,'leftLowerArm',[0,-2.1,0],e)}
+  else{_mix(r,'rightUpperArm',[-.7,0,.78],e);_mix(r,'rightLowerArm',[0,2.1,0],e)}r._curl=.45},
+ pinch(r,t){const e=reactEnv(),w=Math.sin(t*9)*.05*e;r.head=[.06,w,.14*e];r.spine=[.06*e,0,w];
+  _mix(r,'leftUpperArm',[-.7,0,-.78],e);_mix(r,'rightUpperArm',[-.7,0,.78],e);
+  _mix(r,'leftLowerArm',[0,-2.1,0],e);_mix(r,'rightLowerArm',[0,2.1,0],e);r._curl=.55},
+ hand(r,t){const sd=react.side||1,e=reactEnv();r.head=[.03,sd*.14*e,sd*.12*e];r.spine=[.05*e,sd*.06*e,0];
+  if(sd>0){_mix(r,'leftUpperArm',[-.8,0,-1.08],e);_mix(r,'leftLowerArm',[0,-.2,0],e)}
+  else{_mix(r,'rightUpperArm',[-.8,0,1.08],e);_mix(r,'rightLowerArm',[0,.2,0],e)}r._curl=.18},
+ hug(r,t){const e=reactEnv(),kiss=Math.max(0,Math.sin(Math.PI*Math.min(1,Math.max(0,(reactP()-.45)/.5))));
+  r.spine=[.20*e,0,0];r.chest=[.10*e,0,0];r.head=[.10*e,.35*kiss,.18*e];
+  _mix(r,'leftUpperArm',[-.5,0,-1.22],e);_mix(r,'rightUpperArm',[-.5,0,1.22],e);
+  _mix(r,'leftLowerArm',[0,-.85,0],e);_mix(r,'rightLowerArm',[0,.85,0],e);r._curl=.35},
+ shoulder(r,t){const sd=react.side||1,e=reactEnv();r.head=[0,sd*.75*e,.06*e];r.neck=[0,sd*.35*e,0];r.spine=[0,sd*.18*e,0];
+  if(sd>0)_mix(r,'leftUpperArm',[-.15,0,-.92],e);else _mix(r,'rightUpperArm',[-.15,0,.92],e)},
+ hair(r,t){const sd=react.side||1,e=reactEnv();r.head=[.05,sd*.12*e,sd*.20*e];r.neck=[0,0,sd*.08*e];
+  if(sd>0){_mix(r,'leftUpperArm',[-.45,0,-.85],e);_mix(r,'leftLowerArm',[0,-1.9,0],e)}
+  else{_mix(r,'rightUpperArm',[-.45,0,.85],e);_mix(r,'rightLowerArm',[0,1.9,0],e)}r._curl=.25},
+ chest(r,t){const e=reactEnv();r.head=[.22*e,0,.08*e];r.spine=[-.07*e,0,0];
+  _mix(r,'leftUpperArm',[-.35,0,-1.15],e);_mix(r,'rightUpperArm',[-.35,0,1.15],e);
+  _mix(r,'leftLowerArm',[0,-1.15,0],e);_mix(r,'rightLowerArm',[0,1.15,0],e);r._curl=.6},
+ skirt(r,t){const e=reactEnv();r.head=[.20*e,0,0];r.spine=[.14*e,0,0];
+  _mix(r,'leftUpperArm',[-.55,0,-1.08],e);_mix(r,'rightUpperArm',[-.55,0,1.08],e);
+  _mix(r,'leftLowerArm',[0,-.20,0],e);_mix(r,'rightLowerArm',[0,.20,0],e);
+  r.leftUpperLeg=[0,0,.10*e];r.rightUpperLeg=[0,0,-.10*e];r._curl=.5},
+ tickle(r,t){const e=reactEnv(),w=Math.sin(t*16)*e;r.spine=[.10*e,w*.14,w*.10];r.hips=[0,w*.08,w*.06];
+  r.head=[.08*e,w*.18,.14*w];
+  _mix(r,'leftUpperArm',[-.5,0,-1.05],e);_mix(r,'rightUpperArm',[-.5,0,1.05],e);
+  _mix(r,'leftLowerArm',[0,-.9,0],e);_mix(r,'rightLowerArm',[0,.9,0],e);r._curl=.5},
+ feed(r,t){const e=reactEnv();r.head=[-.06*e,0,.07*e];r.spine=[.10*e,0,0];
+  _mix(r,'rightUpperArm',[-.65,0,.85],e);_mix(r,'rightLowerArm',[0,2.1,0],e);r._curl=.3},
+};
+function reactP(){return react?Math.min(1,Math.max(0,(performance.now()-react.t0)/(react.dur||2600))):0}
+function reactEnv(){const p=reactP();return Math.sin(Math.PI*Math.min(1,p*1.12))}
 function applyBustMotion(t){
  if(!vrm||!vrm.isBuiltIn||!outfitCtx||!outfitCtx.bustMeshes)return;
  const bs=clamp(Number(S.bustScale)||1.0,0.5,2.4),bm=bustMotion(),ph=Math.sin(t*1.7);
@@ -2899,7 +3034,7 @@ renderLog();
 
 const cool={};
 function cd(k,s){const n=performance.now();if(cool[k]&&n<cool[k])return false;cool[k]=n+s*1000;return true}
-function doReact(k,emotion,ms=2600){react={k,until:performance.now()+ms,t0:performance.now()};if(emotion)emo={k:emotion,until:performance.now()+ms+800}}
+function doReact(k,emotion,ms=2600,opts={}){react={k,until:performance.now()+ms,t0:performance.now(),dur:ms,side:opts.side||1,noFace:!!opts.noFace};if(emotion)emo={k:emotion,until:performance.now()+ms+800}}
 const seated=()=>act.stage==='do'&&['sit','eat','dangle','sleep','crouch'].includes(A[act.k].pose);
 const asleep=()=>act.k==='sleep'&&act.stage==='do';
 function interact(a){
@@ -2921,6 +3056,140 @@ function interact(a){
  if(a==='come'){if(S.aff<25&&R()<.6){speak('嗯？我等一下再過去～');return}start('visit');}
  save();ui();
 }
+/* ---------- 觸碰互動 (Kevin 核准都加): tap her body parts on the phone ----------
+   戳臉頰 / 長按捏臉 / 牽手 / 抱抱親臉頰(點肚子) / 拍肩拍背 / 摸頭髮扶桑花 /
+   點胸罵壞壞護胸 / 點裙警告壓裙襬 / 搔腰 / 餵食點嘴. A tap is a short press
+   with <14px travel so orbit-dragging the camera never triggers her; a long
+   press on the cheek pinches it. Zones are generous for thumbs. */
+let touchFx=null;const hearts=[];
+const heartTex=(()=>{const c=document.createElement('canvas');c.width=c.height=64;const x=c.getContext('2d');
+ x.fillStyle='#ff6f91';x.beginPath();x.moveTo(32,56);x.bezierCurveTo(4,34,8,10,22,10);x.bezierCurveTo(29,10,32,16,32,20);
+ x.bezierCurveTo(32,16,35,10,42,10);x.bezierCurveTo(56,10,60,34,32,56);x.fill();
+ const t=new THREE.CanvasTexture(c);t.colorSpace=THREE.SRGBColorSpace;return t})();
+function spawnHearts(n=5){
+ if(!vrm)return;const head=vrm.humanoid.getRawBoneNode('head');if(!head)return;
+ const p=V();head.getWorldPosition(p);
+ for(let i=0;i<n;i++){
+  const m=new THREE.Sprite(new THREE.SpriteMaterial({map:heartTex,transparent:true,opacity:.95,depthWrite:false}));
+  m.position.set(p.x+(R()-.5)*.34,p.y+.12+R()*.12,p.z+(R()-.5)*.2);
+  m.scale.setScalar(.07+R()*.05);scene.add(m);
+  hearts.push({m,t0:performance.now()+i*130,ph:R()*6.28});
+ }
+}
+const TOUCH={
+ poke:{ms:2200,aff:1,mood:3,cd:25,emo:'happy',lines:['戳什麼啦…臉頰要凹下去了。','唔…臉頰癢癢的。','壞壞，只准戳一下喔。']},
+ pinch:{ms:2600,aff:1,mood:2,cd:30,emo:'angry',lines:['捏捏捏…臉要變大了啦！','唔唔——放手啦～']},
+ hand:{ms:2600,aff:2,mood:5,cd:25,emo:'happy',lines:['牽手？好呀，我們走吧。','你的手好溫暖…']},
+ hug:{ms:3200,aff:3,mood:8,cd:40,emo:'happy',lines:['抱抱…還親臉頰，犯規啦。','嘿嘿，再抱一下下就好。']},
+ shoulder:{ms:2000,aff:1,mood:3,cd:20,emo:'surprised',lines:['嗯？叫我嗎？','拍我肩膀做什麼呀～']},
+ hair:{ms:2400,aff:2,mood:4,cd:25,emo:'happy',lines:['扶桑花要掉了啦…幫我扶好。','頭髮順順的，對不對？']},
+ chest:{ms:2400,aff:0,mood:-2,cd:15,emo:'angry',lines:['壞壞！不准摸那裡！','呀！你、你幹嘛啦！']},
+ skirt:{ms:2400,aff:0,mood:-2,cd:15,emo:'angry',lines:['不准掀裙子！我壓好了啦。','裙襬不准亂碰！']},
+ tickle:{ms:2400,aff:1,mood:6,cd:20,emo:'happy',lines:['哈哈哈…好癢！停啦停啦！','腰是弱點，不准搔！']},
+ feed:{ms:2600,aff:2,mood:4,cd:30,emo:'happy',lines:['啊～唔，好吃！','你餵的最好吃了。']},
+};
+function touchReact(kind,side=1){
+ if(!vrm||!TOUCH[kind])return false;
+ if(asleep()){think('（呼……呼……）');return true}
+ const d=TOUCH[kind],fresh=cd('touch-'+kind,d.cd);
+ if(fresh){S.aff=clamp(S.aff+d.aff,0,100);S.mood=clamp(S.mood+d.mood,0,100)}
+ else if(kind==='chest'||kind==='skirt')S.mood=clamp(S.mood-2,0,100);
+ if(kind==='feed')S.hunger=clamp(S.hunger+6,0,100);
+ speak(pick(d.lines));
+ doReact(kind,d.emo,d.ms,{side,noFace:kind==='shoulder'});
+ touchFx={kind,side,until:performance.now()+d.ms,t0:performance.now(),dur:d.ms};
+ if(['hug','hand','feed','poke'].includes(kind))spawnHearts(kind==='hug'?7:4);
+ save();ui();return true;
+}
+const _ray=new THREE.Raycaster();
+function touchHit(cx,cy){
+ if(!vrm)return null;
+ const nd=new THREE.Vector2(cx/innerWidth*2-1,-(cy/innerHeight)*2+1);
+ _ray.setFromCamera(nd,camera);
+ const hits=_ray.intersectObject(vrm.scene,true).filter(h=>{
+  let o=h.object;if(!o.visible)return false;
+  while(o){if(o.name==='BlushGroup'||o.name==='HibiscusGroup')return o.name==='HibiscusGroup';o=o.parent}
+  return true});
+ if(!hits.length)return null;
+ const p=hits[0].point.clone();ch.updateMatrixWorld();const lp=ch.worldToLocal(p.clone());
+ return{point:hits[0].point,local:lp,obj:hits[0].object};
+}
+function touchZone(cx,cy,longPress=false){
+ const hit=touchHit(cx,cy);
+ if(!hit){ // thumb near-miss: nearest projected anchor within 52px still counts
+  let best=null,bd=52;
+  for(const[kind,sd,off]of[['shoulder',1,[.15,1.27,0]],['shoulder',-1,[-.15,1.27,0]],['hair',1,[.09,1.50,0]],['hair',-1,[-.09,1.50,0]]]){
+   const p=ch.localToWorld(V(off[0],off[1],off[2]));p.project(camera);
+   const d=Math.hypot((p.x+1)/2*innerWidth-cx,(1-p.y)/2*innerHeight-cy);
+   if(d<bd){bd=d;best={kind,side:sd}}
+  }
+  for(const[bn,sd]of[['leftHand',1],['rightHand',-1]]){
+   const b=vrm.humanoid.getRawBoneNode(bn);if(!b)continue;const p=V();b.getWorldPosition(p);p.project(camera);
+   const d=Math.hypot((p.x+1)/2*innerWidth-cx,(1-p.y)/2*innerHeight-cy);
+   if(d<bd){bd=d;best={kind:'hand',side:sd}}
+  }
+  return best;
+ }
+ const{x,y,z}=hit.local,ax=Math.abs(x),side=x>=0?1:-1;
+ // hands first: generous radius around either hand bone
+ for(const[bn,sd]of[['leftHand',1],['rightHand',-1]]){
+  const b=vrm.humanoid.getRawBoneNode(bn);if(!b)continue;const p=V();b.getWorldPosition(p);
+  if(hit.point.distanceTo(p)<.16)return{kind:'hand',side:sd};
+ }
+ let inHair=false,o=hit.obj;while(o){if(o.name==='LongHairGroup'||o.name==='HibiscusGroup')inHair=true;o=o.parent}
+ if(y>1.30){
+  if(z>.015&&ax<.045&&y<1.43)return{kind:'feed',side};
+  if(z>.01&&ax>=.035&&ax<.125&&y<1.48)return{kind:longPress?'pinch':'poke',side};
+  return{kind:'hair',side};
+ }
+ if(z<-.05&&y>.95&&y<1.34)return{kind:'shoulder',side}; // pat on the back (hair covers it)
+ if(y>1.18&&y<1.36&&ax>.125)return{kind:'shoulder',side};
+ if(inHair&&y>1.18)return{kind:'hair',side};
+ if(y>1.20&&ax>.11)return{kind:'shoulder',side};
+ if(z<-.045&&y>.92)return{kind:'shoulder',side}; // pat on the back
+ if(y>1.04&&y<=1.30&&z>.02&&ax<.17)return{kind:'chest',side};
+ if(y>.90&&y<=1.12&&ax>=.075)return{kind:'tickle',side};
+ if(y>.88&&y<=1.12&&z>.01)return{kind:'hug',side}; // tap her tummy: hug + cheek kiss
+ const spec=OUT3D[S.outfit]||{};
+ if(y<=.98&&(spec.skirt||vrm.isBuiltIn))return{kind:'skirt',side};
+ if(y<=.98)return{kind:'tickle',side};
+ return{kind:'hug',side};
+}
+let tapDown=null,longTimer=null;
+canvas.addEventListener('pointerdown',e=>{
+ tapDown={x:e.clientX,y:e.clientY,t:performance.now(),id:e.pointerId,long:false};
+ clearTimeout(longTimer);
+ longTimer=setTimeout(()=>{
+  if(!tapDown||tapDown.id!==e.pointerId)return;
+  const z=touchZone(tapDown.x,tapDown.y,true);
+  if(z&&(z.kind==='pinch')){tapDown.long=true;touchReact(z.kind,z.side)}
+ },560);
+});
+canvas.addEventListener('pointermove',e=>{
+ if(tapDown&&Math.hypot(e.clientX-tapDown.x,e.clientY-tapDown.y)>16){clearTimeout(longTimer);tapDown=null}
+});
+canvas.addEventListener('pointerup',e=>{
+ clearTimeout(longTimer);
+ if(!tapDown||tapDown.id!==e.pointerId)return;
+ const dt=performance.now()-tapDown.t,moved=Math.hypot(e.clientX-tapDown.x,e.clientY-tapDown.y);
+ const wasLong=tapDown.long;tapDown=null;
+ if(wasLong||moved>14||dt>650)return;
+ const z=touchZone(e.clientX,e.clientY,false);
+ if(z)touchReact(z.kind,z.side);
+});
+canvas.addEventListener('pointercancel',()=>{clearTimeout(longTimer);tapDown=null});
+function touchPoint(kind){
+ // screen coords of a touch zone, for verification screenshots
+ const off={poke:[.075,1.40,.10],pinch:[.075,1.40,.10],feed:[0,1.375,.11],hair:[.10,1.52,.02],
+  chest:[.06,1.16,.14],hug:[0,1.0,.13],tickle:[.13,1.0,.05],skirt:[.10,.78,.14],shoulder:[.145,1.26,.03]}[kind];
+ if(kind==='hand'){const b=vrm.humanoid.getRawBoneNode('leftHand');const p=V();b.getWorldPosition(p);p.project(camera);
+  return{x:(p.x+1)/2*innerWidth,y:(1-p.y)/2*innerHeight}}
+ if(!off)return null;
+ const p=ch.localToWorld(V(off[0],off[1],off[2]));p.project(camera);
+ return{x:(p.x+1)/2*innerWidth,y:(1-p.y)/2*innerHeight};
+}
+if(TEST)window.__touch={react:touchReact,zone:touchZone,point:touchPoint,get fx(){return touchFx}};
+
 function closeSheetsExcept(keepId){
  ['dress','chat','set'].forEach(id=>{if(id!==keepId)$('#'+id).classList.remove('open')});
 }
@@ -2980,12 +3249,12 @@ $('#focusBtn').addEventListener('click',()=>{if(!follow){follow=true;S.follow=tr
 let lastTap=0,lastTapXY=[0,0];
 canvas.addEventListener('pointerdown',e=>{if(camAnim){camAnim=null;controls.enabled=true}
  const now=performance.now();
- if(now-lastTap<350&&Math.hypot(e.clientX-lastTapXY[0],e.clientY-lastTapXY[1])<40){focusXiaoyou();lastTap=0}
+ if(now-lastTap<350&&Math.hypot(e.clientX-lastTapXY[0],e.clientY-lastTapXY[1])<40){if(!(typeof touchHit==='function'&&touchHit(e.clientX,e.clientY)))focusXiaoyou();lastTap=0}
  else{lastTap=now;lastTapXY=[e.clientX,e.clientY]}});
 let prevHips=null;
 let hintShown=false;
 function showHint(){if(hintShown)return;hintShown=true;
- try{if(localStorage.getItem('island-girl-hint'))return;localStorage.setItem('island-girl-hint','1')}catch(e){}
+ try{if(localStorage.getItem('island-girl-hint2'))return;localStorage.setItem('island-girl-hint2','1')}catch(e){}
  const h=$('#hint');h.classList.add('show');
  const hide=()=>h.classList.remove('show');
  h.addEventListener('click',hide);setTimeout(hide,7000);}
@@ -3105,7 +3374,7 @@ function loop(){
   if(act.stage==='settle'){pname=d.pose;act.settle+=dt;const k=Math.min(1,dt*4);ch.position.lerp(act.pl.pos,k);let df=act.pl.h-ch.rotation.y;df=Math.atan2(Math.sin(df),Math.cos(df));ch.rotation.y+=df*k;
    if(act.settle>.9){ch.position.copy(act.pl.pos);ch.rotation.y=act.pl.h;act.stage='do';act.until=T()+dur(d)}}
   if(act.stage==='go'&&!busy)pname='walk';
-  const faceCam=(act.k==='visit'&&act.stage==='do')||(busy&&!seated()&&act.stage!=='settle');
+  const faceCam=(act.k==='visit'&&act.stage==='do')||(busy&&!seated()&&act.stage!=='settle'&&!(react&&react.noFace));
   if(faceCam){const dx=camera.position.x-ch.position.x,dz=camera.position.z-ch.position.z;let df=Math.atan2(dx,dz)-ch.rotation.y;df=Math.atan2(Math.sin(df),Math.cos(df));ch.rotation.y+=df*Math.min(1,dt*5)}
   if(act.k==='dance'&&act.stage==='do')ch.rotation.y+=dt*.9;
   const lying=pname==='sleep';
@@ -3141,7 +3410,8 @@ function loop(){
     else blinkT=1.8+R()*3.4+(R()<.15?2.5:0)}
   }else if(blinkT<0){blinkPhase=.0001;blinkDouble=R()<.18}
   if(em){em.setValue('blink',lying?1:Math.max(blinkV,0)*(1-ex.happy));
-   const talking=!bub.think&&bub.shown<bub.text.length;em.setValue('aa',talking?Math.abs(Math.sin(t*17))*.55:(pname==='eat'?Math.max(0,Math.sin(t*2.2-1.4))*.35:0));em.setValue('oh',talking?Math.abs(Math.sin(t*11))*.25:0)}
+   const talking=!bub.think&&bub.shown<bub.text.length;const fxAa=touchFx&&touchFx.kind==='feed'?.85:touchFx&&touchFx.kind==='tickle'?Math.abs(Math.sin(t*14))*.6:0;
+   em.setValue('aa',Math.max(fxAa,talking?Math.abs(Math.sin(t*17))*.55:(pname==='eat'?Math.max(0,Math.sin(t*2.2-1.4))*.35:0)));em.setValue('oh',touchFx&&touchFx.kind==='feed'?.35:talking?Math.abs(Math.sin(t*11))*.25:0)}
   if(vrm.lookAt){if(lying){vrm.lookAt.target=null}else{
    // Round-10: eyes track a point drifting around the camera, not the lens
    const ga=busy?.12:.5;
@@ -3150,6 +3420,33 @@ function loop(){
     camera.position.y-.15+Math.sin(t*.31+1)*ga*.45,
     camera.position.z+Math.cos(t*.37)*ga*.6);
    vrm.lookAt.target=gazeObj}}
+  if(touchFx&&now>touchFx.until)touchFx=null;
+  if(touchFx&&!lying){
+   const fx=touchFx,e=Math.sin(Math.PI*Math.min(1,(now-fx.t0)/fx.dur*1.12));
+   if(fx.kind==='poke'){exT.happy=Math.max(exT.happy,.55*e);exT.angry=Math.max(exT.angry,.30*e)}
+   if(fx.kind==='pinch'){exT.angry=Math.max(exT.angry,.55*e);exT.happy=Math.max(exT.happy,.25*e)}
+   if(fx.kind==='hug'||fx.kind==='hand')exT.happy=Math.max(exT.happy,.9*e);
+   if(fx.kind==='chest'||fx.kind==='skirt'){exT.angry=Math.max(exT.angry,.8*e);exT.happy=0}
+   if(fx.kind==='tickle')exT.happy=Math.max(exT.happy,.95*e);
+   if(fx.kind==='feed')exT.happy=Math.max(exT.happy,.8*e);
+  }
+  if(vrm.scene&&vrm.scene.userData.blushMat){
+   const blushKinds=['poke','pinch','hug','chest','skirt','hand','hair'];
+   const target=touchFx&&blushKinds.includes(touchFx.kind)?(touchFx.kind==='hug'||touchFx.kind==='chest'?.62:.48):0;
+   const bm=vrm.scene.userData.blushMat;bm.opacity+=(target-bm.opacity)*Math.min(1,dt*7);
+   const puff=touchFx&&(touchFx.kind==='poke'||touchFx.kind==='pinch')?1.35:1;
+   const bg=vrm.scene.userData.blushGroup;if(bg)bg.children.forEach((b,i)=>b.scale.set(puff,.62*puff,1));
+  }
+  if(vrm.scene&&vrm.scene.userData.hibiscusGroup){
+   const fg=vrm.scene.userData.hibiscusGroup;
+   const wig=touchFx&&touchFx.kind==='hair'?Math.sin((now-touchFx.t0)/90)*.35*Math.sin(Math.PI*Math.min(1,(now-touchFx.t0)/touchFx.dur)):0;
+   fg.rotation.z=-.35+wig;fg.rotation.x=.12+wig*.5;
+  }
+  for(let i=hearts.length-1;i>=0;i--){const h=hearts[i],age=(now-h.t0)/1600;
+   if(age<0){h.m.material.opacity=0;continue}
+   if(age>=1){scene.remove(h.m);h.m.material.dispose();hearts.splice(i,1);continue}
+   h.m.position.y+=dt*.28;h.m.position.x+=Math.sin(now/300+h.ph)*dt*.05;
+   h.m.material.opacity=.95*(1-age*age)}
   vrm.update(dt);
   let err=0;
   if(act.stage!=='go'&&(lying||['sit','eat','dangle'].includes(pname))&&act.pl&&act.pl.mode==='hips'){vrm.humanoid.getRawBoneNode('hips').getWorldPosition(w);err=act.pl.hy-w.y}
