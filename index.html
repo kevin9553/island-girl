@@ -1765,9 +1765,9 @@ function fabricCanvas(sp){
   for(let k=0;k<26;k++){const cx=rnd()*256,cy=rnd()*256,sz=7+rnd()*5;x.fillStyle=sp.p2;
    for(let a=0;a<5;a++){x.beginPath();x.ellipse(cx+Math.cos(a*1.2566)*sz*.6,cy+Math.sin(a*1.2566)*sz*.6,sz*.5,sz*.32,a*1.2566,0,7);x.fill()}
    x.fillStyle='#ffe9a8';x.beginPath();x.arc(cx,cy,sz*.25,0,7);x.fill()}
- }else if(sp.pat==='apron'){ // white apron panel on the front of the skirt (u=.5 is her front)
-  x.fillStyle='#fbfbfb';x.fillRect(96,0,64,236);x.fillStyle='#e6e6ec';
-  for(let i=100;i<160;i+=10){x.beginPath();x.arc(i,236,6,0,Math.PI);x.fill()}
+ }else if(sp.pat==='apron'){ // white apron panel on the front of the skirt (u=0 is her front, wraps the seam)
+  x.fillStyle='#fbfbfb';x.fillRect(0,0,17,236);x.fillRect(239,0,17,236);x.fillStyle='#e6e6ec';
+  for(let i=4;i<256;i+=10){if(i>14&&i<242)continue;x.beginPath();x.arc(i,236,6,0,Math.PI);x.fill()}
  }
  if(sp.pat==='stripe'){x.globalAlpha=.45;x.fillStyle='#ffffff';for(let i=0;i<256;i+=36)x.fillRect(0,i,256,13);x.globalAlpha=1}
  else if(sp.pat==='lace'){x.globalAlpha=.9;x.fillStyle='#ffffff';
@@ -1780,47 +1780,85 @@ function fabricCanvas(sp){
  const t=new THREE.CanvasTexture(c);t.wrapS=t.wrapT=THREE.RepeatWrapping;t.colorSpace=THREE.SRGBColorSpace;
  t.anisotropy=renderer.capabilities.getMaxAnisotropy();return t;
 }
+const skirtTimeU={value:0};
 function outfitFabricMat(sp,real){
  const map=fabricCanvas(sp);
- const m=new THREE.MeshPhysicalMaterial({map,roughness:sp.pat==='velvet'?.5:.82,metalness:0,sheen:.5,sheenRoughness:.7,
+ const m=new THREE.MeshPhysicalMaterial({map,vertexColors:true,roughness:sp.pat==='velvet'?.5:.82,metalness:0,sheen:.5,sheenRoughness:.7,
   sheenColor:new THREE.Color(.6,.58,.56),side:THREE.DoubleSide,envMapIntensity:.6,transparent:!!sp.sheer,opacity:sp.sheer||1,depthWrite:!sp.sheer});
  if(sp.pat==='plaid'||sp.pat==='floral'){map.repeat.set(sp.pat==='plaid'?5:4,sp.pat==='plaid'?1.2:3)}
- charShader(m,false);return m;
+ charShader(m,false);
+ const prev=m.onBeforeCompile;
+ m.onBeforeCompile=sh=>{prev(sh);sh.uniforms.uSkirtT=skirtTimeU;
+  sh.vertexShader='uniform float uSkirtT;\n'+sh.vertexShader.replace('#include <begin_vertex>',
+   `#include <begin_vertex>
+    {float skT=uv.y*uv.y;transformed.x+=sin(uSkirtT*2.1+uv.x*12.566)*.013*skT;
+     transformed.z+=cos(uSkirtT*1.65+uv.x*12.566)*.011*skT;}`)};
+ m.customProgramCacheKey=()=>'skirtSway1';
+ return m;
 }
 function bodyMeshes(v){const r=[];v.scene.traverse(o=>{if(o.isSkinnedMesh){const ms=Array.isArray(o.material)?o.material:[o.material];if(ms.some(m=>m&&/Body_00_SKIN/.test(m.name||'')))r.push(o)}});return r}
 function buildSkirt(v,sp){
  const bodies=bodyMeshes(v);if(!bodies.length)return null;const bm=bodies[0];
  const sk=bm.skeleton,bi=n=>{const raw=v.humanoid.getRawBoneNode(n);return raw?sk.bones.indexOf(raw):-1};
- const iH=bi('hips'),iL=bi('leftUpperLeg'),iR=bi('rightUpperLeg');if(iH<0)return null;
- // body cross-section profile in bind space
- const P=bm.geometry.attributes.position,NA=48,top=sp.top,bot=sp.bot,NR=Math.max(8,Math.round((top-bot)/.018));
+ const iH=bi('hips'),iL=bi('leftUpperLeg'),iR=bi('rightUpperLeg'),iS=bi('spine');if(iH<0)return null;
+ // Elliptical body profile per height row (bind space): half-width + front/back depth.
+ // The old circular, radius-never-shrinks cone read as a stiff lampshade with a shelf
+ // at the waist; following the body's ellipse lets the skirt hug the waist/hips and
+ // drape in toward the thighs before flaring to the hem.
+ const P=bm.geometry.attributes.position,NA=96,top=sp.top,bot=sp.bot,len=top-bot;
+ const NR=Math.max(10,Math.round(len/.016));
  let zc=0,zn=0;for(let i=0;i<P.count;i++){const y=P.getY(i);if(Math.abs(y-.9)<.03){zc+=P.getZ(i);zn++}}zc=zn?zc/zn:0;
- const prof=[];for(let r=0;r<=NR;r++)prof.push(new Float32Array(NA));
- for(let i=0;i<P.count;i++){
-  const y=P.getY(i);if(y>top+.03||y<bot-.03)continue;const x=P.getX(i),z=P.getZ(i)-zc;if(Math.abs(x)>.3)continue; // skip T-posed arms
-  const rr=Math.hypot(x,z),a=((Math.atan2(x,-z)/(2*Math.PI))+1)%1;
-  const ri=Math.round((top-y)/(top-bot)*NR);
-  for(let dr=-1;dr<=1;dr++){const k=ri+dr;if(k<0||k>NR)continue;const ai=Math.round(a*NA)%NA;
-   for(let da=-1;da<=1;da++){const q=(ai+da+NA)%NA;if(rr>prof[k][q])prof[k][q]=rr}}
- }
- const pos=[],uv=[],si=[],sw=[],idx=[];let prevR=new Float32Array(NA+1); // body-hugging radius, kept monotonic downwards
- for(let r=0;r<=NR;r++){
-  const t=r/NR,y=top-(top-bot)*t;
-  for(let a=0;a<=NA;a++){
-   const u=a/NA,q=a%NA,ang=u*2*Math.PI;
-   const hug=Math.max(prof[r][q]*1.06+.016,r?prevR[a]:0,.11);prevR[a]=hug;
-   let rad=hug+sp.flare*(top-y)*(.6+.4*t);
-   if(sp.pleats)rad*=1+.045*t*Math.abs(((u*sp.pleats)%1)-.5)*2;
-   if(sp.ruffle)rad*=1+.06*t*t*Math.sin(u*sp.ruffle*2*Math.PI);
-   const x=Math.sin(ang)*rad,z=-Math.cos(ang)*rad+zc;
-   pos.push(x,y,z);uv.push(u,t);
-   const side=Math.sin(ang),legW=Math.min(.6,t*(sp.legW||(top-bot>.5?.35:.6)))*Math.min(1,Math.abs(side)*1.4+.25);
-   si.push(iH,side<0?iL:iR,0,0);sw.push(1-legW,legW,0,0);
+ // rows: two waistband rows above the top, the skirt rows, one inner hem fold row
+ const rows=[];
+ rows.push({y:top+.034,t:0,band:1,k:.96});rows.push({y:top+.017,t:0,band:1,k:.985});
+ for(let r=0;r<=NR;r++){const t=r/NR;rows.push({y:top-len*t,t})}
+ rows.push({y:bot+.018,t:1,inner:1,k:.88});
+ for(const row of rows){
+  let rx=0,rzF=0,rzB=0;
+  for(let i=0;i<P.count;i++){
+   const y=P.getY(i);if(Math.abs(y-row.y)>.026)continue;
+   const x=P.getX(i),z=P.getZ(i)-zc;if(Math.abs(x)>.3)continue; // skip T-posed arms
+   if(Math.abs(x)>rx)rx=Math.abs(x);
+   if(-z>rzF)rzF=-z; if(z>rzB)rzB=z;
   }
+  row.rx=rx;row.rzF=rzF;row.rzB=rzB;
  }
- const C=NA+1;for(let r=0;r<NR;r++)for(let a=0;a<NA;a++){const i=r*C+a;idx.push(i,i+C,i+1,i+1,i+C,i+C+1)}
+ for(const k of['rx','rzF','rzB']){ // fill gaps, then smooth vertically
+  let last=.12;for(const row of rows){if(row[k]>.02)last=row[k];else row[k]=last}
+  for(let pass=0;pass<2;pass++)for(let r=1;r<rows.length-1;r++)
+   rows[r][k]=(rows[r-1][k]+rows[r][k]*2+rows[r+1][k])/4;
+ }
+ const pos=[],uv=[],col=[],si=[],sw=[],idx=[];
+ const maxW=sp.legW?sp.legW*1.35:(len>.5?.72:.88);
+ rows.forEach((row,ri)=>{
+  const t=row.t,flare=sp.flare*len*Math.pow(t,1.5);
+  for(let a=0;a<=NA;a++){
+   const u=a/NA,ang=u*2*Math.PI,sa=Math.sin(ang),ca=Math.cos(ang);
+   let rx=(row.rx*1.05+.011+flare),rz=((ca>=0?row.rzF:row.rzB)*1.05+.010+flare*.78);
+   let shade=row.band?.55:(row.inner?.4:.93+.07*Math.min(1,t*3));
+   let y=row.y;
+   if(sp.pleats){const ph=Math.abs(((u*sp.pleats)%1)-.5)*2; // 0 valley .. 1 ridge
+    const amp=1+.085*t*(ph-.5);rx*=amp;rz*=amp;shade*=.84+.16*ph;
+    y+=.009*t*t*t*(ph-.5)}
+   if(sp.ruffle){const w=Math.sin(u*sp.ruffle*2*Math.PI);
+    const amp=1+.075*t*t*w;rx*=amp;rz*=amp;shade*=.92+.08*w;y+=.011*t*t*w}
+   if(row.k){rx*=row.k;rz*=row.k}
+   pos.push(sa*rx,y,-ca*rz+zc);uv.push(u,t);col.push(shade,shade,shade);
+   // smooth weights: waistband partly follows the (narrower) spine, hem drapes
+   // over both thighs so sitting covers the lap instead of thighs poking through
+   const legW=Math.min(.9,Math.pow(t,.6)*maxW*1.15*(.72+.28*Math.abs(sa))*(ca>0?1.4:.92));
+   const shareL=Math.min(1,Math.max(0,.5-sa*1.5));
+   const spineW=(iS>=0&&t<.22)?(row.band?.35:.35*(1-t/.22)):0;
+   const hipW=Math.max(0,1-legW-spineW);
+   si.push(iH,iL,iR,spineW>0?iS:iH);
+   sw.push(hipW,legW*shareL,legW*(1-shareL),spineW);
+  }
+ });
+ const C=NA+1;for(let r=0;r<rows.length-1;r++)for(let a=0;a<NA;a++){const i=r*C+a;idx.push(i,i+C,i+1,i+1,i+C,i+C+1)}
  const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));
- g.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));g.setAttribute('skinIndex',new THREE.Uint16BufferAttribute(si,4));
+ g.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));
+ g.setAttribute('color',new THREE.Float32BufferAttribute(col,3));
+ g.setAttribute('skinIndex',new THREE.Uint16BufferAttribute(si,4));
  g.setAttribute('skinWeight',new THREE.Float32BufferAttribute(sw,4));g.setIndex(idx);g.computeVertexNormals();
  const m=new THREE.SkinnedMesh(g,outfitFabricMat(sp));m.name='OutfitSkirt';m.frustumCulled=false;m.castShadow=true;m.receiveShadow=true;
  bm.parent.add(m);m.bind(sk,bm.bindMatrix);return m;
@@ -3083,7 +3121,7 @@ function loop(){
   poseTrans=Math.min(1,poseTrans+dt/.9);
   const easeK=poseTrans*poseTrans*(3-2*poseTrans);
   applyPose(r,Math.min(1,dt*(pname==='walk'?11:2.2+5.3*easeK)));
-  applyBustMotion(t);
+  applyBustMotion(t);skirtTimeU.value=t;
   lieK+=((lying?1:0)-lieK)*Math.min(1,dt*3);body.rotation.x=-PI/2*lieK;
   const em=vrm.expressionManager;
   for(const k in exT)exT[k]=0;
