@@ -239,10 +239,14 @@
       <input id="bp-head" type="range" min="35" max="65" step="1" value="50"></div>
   </div>
   <div class="tabPage" id="tab-face">
+    <div class="patRow"><span>人物質感</span><div class="patBtns" id="lookBtns">
+      <button data-look="real" type="button">半寫實</button><button data-look="toon" type="button">動漫卡通</button></div></div>
     <div class="row"><label>眼睛顏色</label><div class="swatches" id="sw-eye"></div></div>
     <div class="row"><label>唇色</label><div class="swatches" id="sw-lip"></div></div>
   </div>
   <div class="tabPage" id="tab-hair">
+    <div class="patRow"><span>髮型</span><div class="patBtns" id="hairBtns">
+      <button data-hair="long" type="button">及腰長直髮</button><button data-hair="bob" type="button">原本短髮</button></div></div>
     <div class="row"><label>髮色</label><div class="swatches" id="sw-hair"></div></div>
     <div class="togRow"><span>耳邊扶桑花</span><button id="tog-flower" class="on" type="button">開</button></div>
   </div>
@@ -327,7 +331,7 @@
 
 <div id="newFeat" class="glass" role="dialog" aria-label="新功能">
   <h2>✨ 新功能來了</h2>
-  <p>新玩法：<b>🎣 釣魚</b>上鉤時機點擊、<b>🥕 種菜</b>澆水收成、<b>🌷 採花</b>，收穫放背包送小悠。<b>📷 拍照</b>擺姿勢存照片，造型裡還有衣服花紋！</p>
+  <p>合併版：<b>半寫實質感</b>＋<b>真實更衣 21 套</b>（裙子是真網格）＋<b>髮型切換</b>長直髮／短髮，釣魚種菜採花、自由搭配花紋、拍照都在。編輯器臉部／頭髮頁可切換。</p>
   <div class="nfBtns"><button id="nfClose" type="button">知道了</button><button id="nfGo" type="button">去釣魚</button></div>
 </div>
 
@@ -363,7 +367,7 @@ const MOBILE=matchMedia('(pointer:coarse)').matches||innerWidth<700;
    on first run, inherit day/needs/outfit/chat from the formal save. */
 const SAVE_KEY='island-girl-remake-save1';
 const freshSave=()=>({name:'小悠',day:1,min:8*60,hunger:70,energy:85,mood:60,aff:20,
-  mem:[],chat:[],flowerDay:0,outfit:'sunhat',auto:true,mix:null,favs:[],acc:{bow:0,glasses:0,bag:0},inv:{},fishDex:{},crop:{stage:0}});
+  mem:[],chat:[],flowerDay:0,outfit:'sunhat',auto:true,mix:null,favs:[],acc:{bow:0,glasses:0,bag:0},inv:{},fishDex:{},crop:{stage:0},look:'real',hairStyle:'long'});
 let S=freshSave();
 try{
   let raw=JSON.parse(localStorage.getItem(SAVE_KEY)||'null');
@@ -383,6 +387,7 @@ if(!S.inv||typeof S.inv!=='object')S.inv={};
 if(!S.fishDex||typeof S.fishDex!=='object')S.fishDex={};
 if(!S.crop||typeof S.crop!=='object')S.crop={stage:0};
 S.crop.stage=clamp(S.crop.stage|0,0,3);
+if(S.look!=='toon')S.look='real';if(S.hairStyle!=='bob')S.hairStyle='long';
 for(const k of['hunger','energy','mood','aff'])S[k]=clamp(+S[k]||0,0,100);
 S.day=Math.max(1,S.day|0);S.min=clamp(+S.min||480,0,1439);
 function saveGame(){try{localStorage.setItem(SAVE_KEY,JSON.stringify(S))}catch(e){}}
@@ -1902,6 +1907,7 @@ let boatGroup,fallTex,flagMesh;
   }
 }
 
+const charFill={value:new THREE.Color(.5,.45,.42)}; // semi-real portrait fill (merged from formal)
 /* ---------- time of day: one parameter set, smoothly blended ---------- */
 const TIMES={
   day:{label:'白天 · 小島',sunPos:[9,13,5],sun:0xfff1d6,sunI:2.6,hemiSky:0xbfe3f5,hemiGnd:0x8a9a6a,hemiI:1.0,
@@ -1941,6 +1947,7 @@ function applyTime(s){
   fill.color.copy(s.hemiSky);fill.intensity=.14+s.hemiI*.3;
   windowMat.emissiveIntensity=s.window;
   renderer.toneMappingExposure=s.exposure;
+  charFill.value.copy(s.hemiSky).multiplyScalar(.16+s.hemiI*.34);
 }
 const timeNameForHour=h=>h>=6.5&&h<16.5?'day':h>=16.5&&h<19.5?'dusk':'night';
 function updateClockUI(){
@@ -2119,6 +2126,8 @@ function buildHair(v){
       return !((mz<-.048&&Math.abs(mx)<.084&&my<.128&&my>-.075)||(mz<-.068&&Math.abs(mx)<.056&&my<.178));
     };
     const src=idx.array,out=[],groups=geo.groups&&geo.groups.length?geo.groups:[{start:0,count:src.length,materialIndex:0}];
+    geo.userData._origIndex=src.slice();
+    geo.userData._origGroups=groups.map(gr=>({start:gr.start,count:gr.count,materialIndex:gr.materialIndex||0}));
     const newGroups=[];
     for(const gr of groups){
       const start=out.length;
@@ -2128,6 +2137,8 @@ function buildHair(v){
     }
     geo.setIndex(out);geo.clearGroups();
     for(const gr of newGroups)geo.addGroup(gr.start,gr.count,gr.materialIndex);
+    geo.userData._cutIndex=out.slice();geo.userData._cutGroups=newGroups;
+    (editObjs.hairGeos=editObjs.hairGeos||[]).push(geo);
   });
   const hairTex=(()=>{
     const c=document.createElement('canvas');c.width=256;c.height=512;
@@ -2219,7 +2230,7 @@ function buildHair(v){
         .019,(i%2)?hairMat2:hairMat,[side*.35,0,-1],side*(3+i*.7),.013);
     }
   }
-  head.add(g);
+  head.add(g);editObjs.hairGroup=g;
   // pink hibiscus by the ear
   const fg=new THREE.Group();fg.position.set(.108,.108,-.048);fg.rotation.set(.12,.55,-.35);
   const petalM=mat(0xf28ba8,.55,{side:THREE.DoubleSide}),petalM2=mat(0xf7a8bc,.55,{side:THREE.DoubleSide});
@@ -2561,6 +2572,7 @@ function applyStyle(){
   if(editObjs.bag)editObjs.bag.visible=!!(S.acc&&S.acc.bag);
   for(const o of editObjs.coat)o.visible=!!bodyP.coatOn;
   for(const o of editObjs.hat)o.visible=!!bodyP.hatOn;
+  syncRealTwins();syncRealOutfit();
   for(const k in SWATCHES){
     const box=$('#sw-'+k);if(!box)continue;
     [...box.children].forEach((b,i)=>b.classList.toggle('on',i===bodyP[k]));
@@ -2719,6 +2731,7 @@ function recolorCamisole(hex,pat){
     _topTexCache.set(cacheKey,tex);
   }
   for(const m of editMats.bodySkin){m.map=tex;m.shadeMultiplyTexture=tex;m.needsUpdate=true}
+  return tex;
 }
 function applyOutfitTint(){
   const p=OUTFIT_TINTS[S.outfit]||OUTFIT_TINTS.sunhat,tmp=new THREE.Color();
@@ -2899,6 +2912,324 @@ $('#mixFav').addEventListener('click',()=>{
 syncMixUI();
 syncBodyUI();applyStyle();
 
+
+/* ============================================================
+   MERGED from formal index.html (dc342a2, 2026-12-16 other side):
+   semi-real look (physical material twins + skin SSS shader +
+   portrait fill, switchable 半寫實/動漫) and real outfits
+   (outfits/<id>.jpg body textures + skinned skirt meshes).
+   Free-mix （自由搭配） still uses the remake dye/pattern path;
+   whole outfits use the real-outfit path. Save fields S.look /
+   S.hairStyle added with defaults, old saves load unchanged.
+   ============================================================ */
+const SKIN_LIGHT_CHUNK=THREE.ShaderChunk.lights_physical_pars_fragment.replace(
+ 'reflectedLight.directDiffuse += irradiance * BRDF_Lambert( material.diffuseColor );',
+ `float nlRaw=dot(geometryNormal,directLight.direction);
+ float skK=texture2D(uSkinMask,vMapUv).r; // 1 = skin, 0 = clothes painted on the body texture
+ vec3 wrapW=vec3(.46,.22,.16);
+ vec3 sssNL=clamp((vec3(nlRaw)+wrapW)/(1.0+wrapW),0.0,1.0);
+ sssNL=mix(sssNL,sssNL*sssNL,.35);
+ sssNL=mix(vec3(clamp(nlRaw,0.0,1.0)),sssNL,skK);
+ float backLit=pow(clamp(dot(geometryViewDir,-directLight.direction),0.0,1.0),5.0)*(1.0-abs(nlRaw))*skK;
+ reflectedLight.directDiffuse+=directLight.color*(sssNL+backLit*vec3(.22,.06,.03))*BRDF_Lambert(material.diffuseColor);`);
+/* portrait fill: a soft light from the viewer's side that exists only in her shaders,
+   like a photographer's reflector, so her face never sinks into flat blue sky-ambient
+   when the sun is behind her; driven by daylight in the time-of-day update */
+const _whiteTex=new THREE.DataTexture(new Uint8Array([255,255,255,255]),1,1);_whiteTex.needsUpdate=true;
+function charShader(m,skin,maskU){
+ if(skin)m.userData.skinMaskU=maskU||{value:_whiteTex};
+ m.onBeforeCompile=s=>{
+  s.uniforms.uCharFill=charFill;
+  if(skin){s.uniforms.uSkinMask=m.userData.skinMaskU;
+   s.fragmentShader='uniform sampler2D uSkinMask;\n'+s.fragmentShader.replace('#include <lights_physical_pars_fragment>',SKIN_LIGHT_CHUNK)
+    .replace('#include <color_fragment>','#include <color_fragment>\n float skKm=texture2D(uSkinMask,vMapUv).r;\n diffuseColor.rgb*=mix(vec3(.935,1.03,1.087),vec3(1.0),skKm);');}
+  s.fragmentShader=s.fragmentShader.replace('#include <opaque_fragment>','outgoingLight=clamp(outgoingLight,vec3(0.0),vec3(1.15));\nif(outgoingLight.r!=outgoingLight.r||outgoingLight.g!=outgoingLight.g||outgoingLight.b!=outgoingLight.b)outgoingLight=diffuseColor.rgb*.5;\n#include <opaque_fragment>');
+  s.fragmentShader=s.fragmentShader.replace('void main() {','uniform vec3 uCharFill;\nvoid main() {')
+   .replace('#include <lights_fragment_end>',`#include <lights_fragment_end>
+   {float fv=clamp(dot(geometryNormal,geometryViewDir)*.75+.25,0.0,1.0);
+    vec3 fillC=uCharFill*${skin?'mix(vec3(1.0),vec3(1.12,.95,.86),skKm)':'vec3(1.0)'};
+    reflectedLight.indirectDiffuse+=fillC*fv*BRDF_Lambert(material.diffuseColor);
+    ${skin?'reflectedLight.indirectDiffuse*=mix(vec3(1.0),vec3(1.1,.97,.9),skKm);':''}}`);
+ };
+ m.customProgramCacheKey=()=>skin?'charSkin4':'charFill4';
+}
+const skinShader=m=>charShader(m,true);
+const bodySkinMaskU={value:_whiteTex};
+function realMatFrom(m){
+ const n=m.name||'';
+ const base={name:n,map:m.map||null,color:m.color?m.color.clone():new THREE.Color(1,1,1),
+  transparent:!!m.transparent,opacity:m.opacity??1,alphaTest:m.alphaTest||0,side:m.side,depthWrite:m.depthWrite,
+  normalMap:m.normalMap||null,envMapIntensity:.85};
+ if(m.normalMap&&m.normalScale)base.normalScale=m.normalScale.clone();
+ if(m.emissive&&m.emissive.getHex()&&m.emissiveMap){base.emissive=m.emissive.clone();base.emissiveMap=m.emissiveMap}
+ let r;
+ if(/SKIN/i.test(n)){
+  r=new THREE.MeshPhysicalMaterial({...base,roughness:.58,metalness:0,specularIntensity:.3,envMapIntensity:.6,
+   specularColor:new THREE.Color(1,.95,.92),sheen:.18,sheenRoughness:.6,sheenColor:new THREE.Color(.9,.5,.45)});
+  r.color.multiply(new THREE.Color(1.07,.97,.92));
+  if(r.normalMap&&r.normalScale)r.normalScale.multiplyScalar(.6);
+  if(/Body_00_SKIN/.test(n))charShader(r,true,bodySkinMaskU);else skinShader(r);
+ }else if(/EyeIris|EyeWhite/i.test(n)){
+  r=new THREE.MeshPhysicalMaterial({...base,roughness:.32,metalness:0,clearcoat:.6,clearcoatRoughness:.2,
+   specularIntensity:.35,envMapIntensity:1.0});
+  // eyes sit in the face's own shadow; real renderers give them a touch of extra light so they stay alive
+  r.color.multiplyScalar(/EyeWhite/i.test(n)?1.02:1.22);
+  r.emissive=new THREE.Color(1,1,1);r.emissiveMap=r.map;r.emissiveIntensity=/EyeWhite/i.test(n)?.08:.12;
+ }else if(/HAIR/i.test(n)){
+  r=new THREE.MeshPhysicalMaterial({...base,roughness:.5,metalness:0,envMapIntensity:.25,
+   specularIntensity:.4,specularColor:new THREE.Color(.8,.82,.95),sheen:.15,sheenRoughness:.4,
+   sheenColor:new THREE.Color(.3,.32,.42)});
+ }else if(/FACE|EyeExtra/i.test(n)){ // eyeline / lashes / brows / mouth decals over the face
+  r=new THREE.MeshPhysicalMaterial({...base,roughness:/Mouth/i.test(n)?.42:.75,metalness:0,specularIntensity:/Mouth/i.test(n)?.5:.15});
+  if(/Mouth/i.test(n))skinShader(r);
+ }else if(/Straw|Hat/i.test(n)){
+  r=new THREE.MeshPhysicalMaterial({...base,roughness:.92,metalness:0,sheen:.3,sheenRoughness:.9,sheenColor:new THREE.Color(.9,.82,.6)});
+ }else if(/Flower|Band/i.test(n)){
+  r=new THREE.MeshPhysicalMaterial({...base,roughness:.55,metalness:0,sheen:.7,sheenRoughness:.4,sheenColor:new THREE.Color(1,1,1)});
+ }else{ // cloth
+  const isShoe=/Shoe/i.test(n);
+  r=new THREE.MeshPhysicalMaterial({...base,roughness:isShoe?.5:.86,metalness:0,specularIntensity:isShoe?.6:.3,
+   sheen:isShoe?.1:.4,sheenRoughness:.8,sheenColor:new THREE.Color(.55,.52,.5),envMapIntensity:.6});
+ }
+ if(r.map){r.map.anisotropy=renderer.capabilities.getMaxAnisotropy()}
+ if(!r.onBeforeCompile||r.onBeforeCompile===THREE.Material.prototype.onBeforeCompile)charShader(r,false);
+ r.userData._real=true;
+ return r;
+}
+const _hiddenMat=new THREE.MeshBasicMaterial({visible:false});
+function realifyVRM(v){
+ v.scene.traverse(o=>{
+  if(!o.isMesh||o.userData._toonMats)return;
+  const arr=Array.isArray(o.material),mats=arr?o.material:[o.material];
+  if(!mats.some(m=>m&&m.isMToonMaterial))return;
+  const real=mats.map(m=>{
+   if(!m||!m.isMToonMaterial)return m;
+   if(m.isOutline)return _hiddenMat;
+   if(/EyeHighlight/i.test(m.name||''))return m;
+   return realMatFrom(m);
+  });
+  mats.forEach((m,i)=>{if(m&&real[i]&&real[i]!==m)m.userData._realTwin=real[i]});
+  o.userData._toonMats=arr?mats.slice():mats[0];
+  o.userData._realMats=arr?real:real[0];
+ });
+ setLookOn(v,S.look||'real');
+}
+function setLookOn(v,look){
+ if(!v)return;
+ v.scene.traverse(o=>{
+  if(!o.isMesh||!o.userData._toonMats)return;
+  o.material=look==='toon'?o.userData._toonMats:o.userData._realMats;
+ });
+ v.scene.userData.look=look;
+}
+
+const OUT3D={
+ sunhat:{shorts:{c:'#b59a72'}},
+ camisole_only:{shorts:{c:'#c8b48f'}},
+ cardigan_bow:{coat:0xffffff,shorts:{c:'#4f6f9c',denim:1}},
+ sundress:{skirt:{top:.98,bot:.46,flare:.26,pleats:26,c:'#f6f8fb'}},
+ swimwear:{noShoes:1,skirt:{top:.90,bot:.79,flare:.55,ruffle:30,c:'#ff8576'}},
+ sailor:{skirt:{top:.97,bot:.67,flare:.3,pleats:22,c:'#2f4c80'}},
+ yukata:{skirt:{top:1.02,bot:.13,flare:.08,legW:.55,c:'#ffd0dc',pat:'floral',p2:'#e05587'}},
+ sunset:{skirt:{top:.97,bot:.55,flare:.32,pleats:24,c:'#fbf3e3'}},
+ lagoon:{shorts:{c:'#d9c6a4'}},
+ strapless_beach:{noShoes:1,shorts:{c:'#8fd3e8'}},
+ maid_cafe:{skirt:{top:.97,bot:.62,flare:.48,pleats:14,c:'#2a2c34',pat:'apron'}},
+ sporty_tank:{shorts:{c:'#454c57'}},
+ qipao_island:{skirt:{top:.97,bot:.6,flare:.07,c:'#5ca0d3',pat:'floral',p2:'#f4f7fb'}},
+ overalls_denim:{shorts:{c:'#5882b0',denim:1}},
+ starlight_gown:{skirt:{top:.98,bot:.5,flare:.36,pleats:30,c:'#2f5fb5'}},
+ academy_blazer:{coat:0x3a4f78,skirt:{top:.97,bot:.68,flare:.3,pleats:22,c:'#33415e',pat:'plaid',p2:'#5b7d5a',p3:'#9b2a36'}},
+ bunny_resort:{},
+ neko_hoodie:{coat:0xffd6e2,skirt:{top:.96,bot:.7,flare:.3,pleats:22,c:'#f4b9cb'}},
+ tropical_bikini:{noShoes:1},
+ pearl_halter_bikini:{noShoes:1},
+ cherry_frill_swim:{noShoes:1,skirt:{top:.90,bot:.77,flare:.55,ruffle:34,c:'#ffb3c8',sheer:.55}}
+};
+const _outTex={},_texLoader=new THREE.TextureLoader();
+// resolves only once the image is decoded: an unloaded texture samples as transparent
+// black and the body would vanish (alpha-tested) until it arrives
+function outfitTex(id){
+ if(_outTex[id])return _outTex[id];
+ return _outTex[id]=new Promise(res=>_texLoader.load('outfits/'+id+'.jpg',t=>{t.flipY=false;t.colorSpace=THREE.SRGBColorSpace;
+  t.anisotropy=renderer.capabilities.getMaxAnisotropy();res(t)},undefined,()=>{delete _outTex[id];res(null)}));
+}
+const _outMask={};
+function outfitMask(id){
+ if(_outMask[id])return _outMask[id];
+ return _outMask[id]=new Promise(res=>_texLoader.load('outfits/'+id+'_m.png',t=>{t.flipY=false;t.colorSpace=THREE.NoColorSpace;res(t)},undefined,()=>{delete _outMask[id];res(null)}));
+}
+// recolour a VRoid cloth texture in place of tinting: keeps its alpha cut-outs (the shorts are
+// drawn on a long trouser template whose unused part is transparent) and its stitching/shading
+function recolorTex(orig,sp){
+ const img=orig&&orig.image;if(!img||!img.width)return null;
+ const S0=Math.min(1024,img.width),c=document.createElement('canvas');c.width=c.height=S0;const x=c.getContext('2d');
+ x.drawImage(img,0,0,S0,S0);const d=x.getImageData(0,0,S0,S0),a=d.data,tc=new THREE.Color(sp.c);
+ let sum=0,n=0;for(let i=0;i<a.length;i+=4)if(a[i+3]>128){sum+=a[i]*.3+a[i+1]*.59+a[i+2]*.11;n++}
+ const avg=n?sum/n:128,R=tc.r*255,G=tc.g*255,B=tc.b*255;let r=5;
+ for(let i=0;i<a.length;i+=4){if(a[i+3]<8)continue;const l=(a[i]*.3+a[i+1]*.59+a[i+2]*.11)/avg;
+  let k=l;if(sp.denim){r=(r*16807)%2147483647;const px=(i>>2)%S0,py=((i>>2)/S0)|0;k*=1+.1*Math.sin((px+py)*1.4)+(r/2147483647-.5)*.12}
+  a[i]=Math.min(255,R*k);a[i+1]=Math.min(255,G*k);a[i+2]=Math.min(255,B*k)}
+ x.putImageData(d,0,0);const t=new THREE.CanvasTexture(c);t.flipY=false;t.colorSpace=THREE.SRGBColorSpace;
+ t.anisotropy=renderer.capabilities.getMaxAnisotropy();return t;
+}
+function fabricCanvas(sp){
+ const c=document.createElement('canvas');c.width=c.height=256;const x=c.getContext('2d');
+ x.fillStyle=sp.c;x.fillRect(0,0,256,256);
+ const col=new THREE.Color(sp.c);
+ if(sp.pat==='plaid'){
+  x.globalAlpha=.45;x.fillStyle=sp.p2;for(let i=0;i<256;i+=32){x.fillRect(i,0,10,256);x.fillRect(0,i,256,10)}
+  x.globalAlpha=.9;x.fillStyle=sp.p3;for(let i=16;i<256;i+=32){x.fillRect(i,0,2,256);x.fillRect(0,i,256,2)}
+  x.globalAlpha=1;
+ }else if(sp.pat==='floral'){
+  let r=7;const rnd=()=>(r=(r*16807)%2147483647)/2147483647;
+  for(let k=0;k<26;k++){const cx=rnd()*256,cy=rnd()*256,sz=7+rnd()*5;x.fillStyle=sp.p2;
+   for(let a=0;a<5;a++){x.beginPath();x.ellipse(cx+Math.cos(a*1.2566)*sz*.6,cy+Math.sin(a*1.2566)*sz*.6,sz*.5,sz*.32,a*1.2566,0,7);x.fill()}
+   x.fillStyle='#ffe9a8';x.beginPath();x.arc(cx,cy,sz*.25,0,7);x.fill()}
+ }else if(sp.pat==='apron'){ // white apron panel on the front of the skirt (u=.5 is her front)
+  x.fillStyle='#fbfbfb';x.fillRect(96,0,64,236);x.fillStyle='#e6e6ec';
+  for(let i=100;i<160;i+=10){x.beginPath();x.arc(i,236,6,0,Math.PI);x.fill()}
+ }
+ if(sp.denim){x.globalAlpha=.12;x.strokeStyle='#fff';for(let i=-256;i<256;i+=4){x.beginPath();x.moveTo(i,0);x.lineTo(i+256,256);x.stroke()}x.globalAlpha=1}
+ const img=x.getImageData(0,0,256,256),d=img.data;let r=11;
+ for(let i=0;i<d.length;i+=4){r=(r*16807)%2147483647;const n=(r/2147483647-.5)*14;d[i]+=n;d[i+1]+=n;d[i+2]+=n}
+ x.putImageData(img,0,0);
+ const t=new THREE.CanvasTexture(c);t.wrapS=t.wrapT=THREE.RepeatWrapping;t.colorSpace=THREE.SRGBColorSpace;
+ t.anisotropy=renderer.capabilities.getMaxAnisotropy();return t;
+}
+function outfitFabricMat(sp,real){
+ const map=fabricCanvas(sp);
+ const m=new THREE.MeshPhysicalMaterial({map,roughness:sp.pat==='velvet'?.5:.82,metalness:0,sheen:.5,sheenRoughness:.7,
+  sheenColor:new THREE.Color(.6,.58,.56),side:THREE.DoubleSide,envMapIntensity:.6,transparent:!!sp.sheer,opacity:sp.sheer||1,depthWrite:!sp.sheer});
+ if(sp.pat==='plaid'||sp.pat==='floral'){map.repeat.set(sp.pat==='plaid'?5:4,sp.pat==='plaid'?1.2:3)}
+ charShader(m,false);return m;
+}
+function bodyMeshes(v){const r=[];v.scene.traverse(o=>{if(o.isSkinnedMesh){const ms=Array.isArray(o.material)?o.material:[o.material];if(ms.some(m=>m&&/Body_00_SKIN/.test(m.name||'')))r.push(o)}});return r}
+function buildSkirt(v,sp){
+ const bodies=bodyMeshes(v);if(!bodies.length)return null;const bm=bodies[0];
+ const sk=bm.skeleton,bi=n=>{const raw=v.humanoid.getRawBoneNode(n);return raw?sk.bones.indexOf(raw):-1};
+ const iH=bi('hips'),iL=bi('leftUpperLeg'),iR=bi('rightUpperLeg');if(iH<0)return null;
+ // body cross-section profile in bind space
+ const P=bm.geometry.attributes.position,NA=48,top=sp.top,bot=sp.bot,NR=Math.max(8,Math.round((top-bot)/.018));
+ let zc=0,zn=0;for(let i=0;i<P.count;i++){const y=P.getY(i);if(Math.abs(y-.9)<.03){zc+=P.getZ(i);zn++}}zc=zn?zc/zn:0;
+ const prof=[];for(let r=0;r<=NR;r++)prof.push(new Float32Array(NA));
+ for(let i=0;i<P.count;i++){
+  const y=P.getY(i);if(y>top+.03||y<bot-.03)continue;const x=P.getX(i),z=P.getZ(i)-zc;if(Math.abs(x)>.3)continue; // skip T-posed arms
+  const rr=Math.hypot(x,z),a=((Math.atan2(x,-z)/(2*Math.PI))+1)%1;
+  const ri=Math.round((top-y)/(top-bot)*NR);
+  for(let dr=-1;dr<=1;dr++){const k=ri+dr;if(k<0||k>NR)continue;const ai=Math.round(a*NA)%NA;
+   for(let da=-1;da<=1;da++){const q=(ai+da+NA)%NA;if(rr>prof[k][q])prof[k][q]=rr}}
+ }
+ const pos=[],uv=[],si=[],sw=[],idx=[];let prevR=new Float32Array(NA+1); // body-hugging radius, kept monotonic downwards
+ for(let r=0;r<=NR;r++){
+  const t=r/NR,y=top-(top-bot)*t;
+  for(let a=0;a<=NA;a++){
+   const u=a/NA,q=a%NA,ang=u*2*Math.PI;
+   const hug=Math.max(prof[r][q]*1.06+.016,r?prevR[a]:0,.11);prevR[a]=hug;
+   let rad=hug+sp.flare*(top-y)*(.6+.4*t);
+   if(sp.pleats)rad*=1+.045*t*Math.abs(((u*sp.pleats)%1)-.5)*2;
+   if(sp.ruffle)rad*=1+.06*t*t*Math.sin(u*sp.ruffle*2*Math.PI);
+   const x=Math.sin(ang)*rad,z=-Math.cos(ang)*rad+zc;
+   pos.push(x,y,z);uv.push(u,t);
+   const side=Math.sin(ang),legW=Math.min(.6,t*(sp.legW||(top-bot>.5?.35:.6)))*Math.min(1,Math.abs(side)*1.4+.25);
+   si.push(iH,side<0?iL:iR,0,0);sw.push(1-legW,legW,0,0);
+  }
+ }
+ const C=NA+1;for(let r=0;r<NR;r++)for(let a=0;a<NA;a++){const i=r*C+a;idx.push(i,i+C,i+1,i+1,i+C,i+C+1)}
+ const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));
+ g.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));g.setAttribute('skinIndex',new THREE.Uint16BufferAttribute(si,4));
+ g.setAttribute('skinWeight',new THREE.Float32BufferAttribute(sw,4));g.setIndex(idx);g.computeVertexNormals();
+ const m=new THREE.SkinnedMesh(g,outfitFabricMat(sp));m.name='OutfitSkirt';m.frustumCulled=false;m.castShadow=true;m.receiveShadow=true;
+ bm.parent.add(m);m.bind(sk,bm.bindMatrix);return m;
+}
+function applyOutfit3D(v,id){
+ if(!v)return;
+ const spec=OUT3D[id]||OUT3D.sunhat,ud=v.scene.userData;ud.outfitReq=id;
+ const asArr=x=>x?(Array.isArray(x)?x:[x]):[];
+ const allMats=o=>o.userData._toonMats?[...asArr(o.userData._toonMats),...asArr(o.userData._realMats)]:asArr(o.material);
+ // body texture: swap in once decoded (and only if this is still the outfit asked for)
+ outfitTex(id).then(tex=>{if(!tex||ud.outfitReq!==id||S.mix)return;
+  v.scene.traverse(o=>{if(!o.isMesh)return;for(const m of allMats(o)){if(!m||!/Body_00_SKIN/.test(m.name||''))continue;
+   m.map=tex;if(m.shadeMultiplyTexture!==undefined)m.shadeMultiplyTexture=tex;m.needsUpdate=true}});
+  outfitMask(id).then(mt=>{if(mt&&ud.outfitReq===id)bodySkinMaskU.value=mt})});
+ v.scene.traverse(o=>{
+  if(!o.isMesh)return;
+  const mats=allMats(o);
+  const n0=(asArr(o.material)[0]||{}).name||'';
+  if(/Tops?_01_CLOTH/.test(n0)){o.visible=!!spec.coat&&!!bodyP.coatOn;
+   for(const m of mats)if(m&&m.color){if(!m.userData._baseColor)m.userData._baseColor=m.color.clone();m.color.copy(m.userData._baseColor).multiply(new THREE.Color(spec.coat||0xffffff))}}
+  if(/Bottoms?_01_CLOTH/.test(n0)){o.visible=!!spec.shorts;
+   if(spec.shorts){const key=JSON.stringify(spec.shorts);for(const m of mats){if(!m)continue;
+    if(!m.userData._fab)m.userData._fab={};if(!m.userData._origMap2)m.userData._origMap2=m.userData._baseMap||m.map;
+    const t=m.userData._fab[key]||(m.userData._fab[key]=recolorTex(m.userData._origMap2,spec.shorts));if(!t)continue;
+    m.map=t;if(m.color)m.color.set(0xffffff);
+    if(m.shadeMultiplyTexture!==undefined)m.shadeMultiplyTexture=t;if(m.shadeColorFactor)m.shadeColorFactor.set(.75,.75,.78);m.needsUpdate=true}}}
+  if(/Shoes?_01_CLOTH/.test(n0))o.visible=!spec.noShoes;
+ });
+ // skirt
+ if(ud.skirt){ud.skirt.parent&&ud.skirt.parent.remove(ud.skirt);ud.skirt.geometry.dispose();ud.skirt=null}
+ if(spec.skirt)ud.skirt=buildSkirt(v,spec.skirt);
+}
+
+
+function syncRealTwins(){
+  for(const k in editMats)for(const m of editMats[k]){
+    const t=m.userData&&m.userData._realTwin;if(!t)continue;
+    if(m.map&&t.map!==m.map){t.map=m.map;if(t.emissiveMap)t.emissiveMap=m.map;t.needsUpdate=true}
+    if(m.color&&t.color)t.color.copy(m.color);
+  }
+}
+function syncRealOutfit(){
+  if(!vrm)return;
+  if(S.mix){ // free mix: remake dye/pattern path, no skirt mesh
+    const ud=vrm.scene.userData;
+    if(ud.skirt)ud.skirt.visible=false;
+    ud.outfitReq=null;
+    const _mt=recolorCamisole(S.mix.top||null,S.mix.patTop||'none');
+    if(_mt)vrm.scene.traverse(o=>{if(!o.isMesh)return;
+      const ms=[...(Array.isArray(o.userData._toonMats||o.material)?(o.userData._toonMats||o.material):[o.userData._toonMats||o.material]),
+                ...(Array.isArray(o.userData._realMats)?o.userData._realMats:o.userData._realMats?[o.userData._realMats]:[])];
+      for(const m of ms)if(m&&/Body_00_SKIN/.test(m.name||'')){m.map=_mt;
+        if(m.shadeMultiplyTexture!==undefined)m.shadeMultiplyTexture=_mt;m.needsUpdate=true}});
+    syncRealTwins();
+    vrm.scene.traverse(o=>{if(!o.isMesh)return;
+      const n0=(Array.isArray(o.material)?o.material[0]:o.material)?.name||'';
+      if(/Bottoms?_01_CLOTH/.test(n0))o.visible=true;
+      if(/Shoes?_01_CLOTH/.test(n0))o.visible=true;});
+    return;
+  }
+  applyOutfit3D(vrm,S.outfit);
+}
+function setHairStyle(style){
+  S.hairStyle=style==='bob'?'bob':'long';saveGame();
+  const bob=S.hairStyle==='bob';
+  if(editObjs.hairGroup)editObjs.hairGroup.visible=!bob;
+  for(const geo of(editObjs.hairGeos||[])){
+    const idx=bob?geo.userData._origIndex:geo.userData._cutIndex;
+    const grs=bob?geo.userData._origGroups:geo.userData._cutGroups;
+    if(!idx)continue;
+    geo.setIndex(Array.from(idx));geo.clearGroups();
+    for(const gr of grs)geo.addGroup(gr.start,gr.count,gr.materialIndex);
+  }
+  document.querySelectorAll('#hairBtns button').forEach(b=>
+    b.classList.toggle('on',b.dataset.hair===S.hairStyle));
+}
+function syncLookUI(){
+  document.querySelectorAll('#lookBtns button').forEach(b=>
+    b.classList.toggle('on',b.dataset.look===S.look));
+}
+document.querySelectorAll('#lookBtns button').forEach(b=>b.addEventListener('click',()=>{
+  S.look=b.dataset.look;saveGame();syncLookUI();
+  if(vrm)setLookOn(vrm,S.look);
+  speak(S.look==='real'?'半寫實質感，皮膚透光喔。':'切回動漫卡通啦。');
+}));
+document.querySelectorAll('#hairBtns button').forEach(b=>b.addEventListener('click',()=>{
+  setHairStyle(b.dataset.hair);
+  speak(S.hairStyle==='bob'?'換回原本的短髮啦。':'及腰長直髮，好看嗎？');
+  doReact('wave',1.8);
+}));
+syncLookUI();
+
 async function loadGirl(onp){
   const loader=new GLTFLoader();
   loader.register(p=>new VRMLoaderPlugin(p));
@@ -2907,7 +3238,7 @@ async function loadGirl(onp){
   VRMUtils.removeUnnecessaryVertices(gltf.scene);
   if(VRMUtils.combineSkeletons)VRMUtils.combineSkeletons(gltf.scene);
   VRMUtils.rotateVRM0(v);
-  treatMaterials(v);buildHair(v);applyProportions(v);setupBust(v);setOutfit(S.outfit,true);
+  treatMaterials(v);buildHair(v);realifyVRM(v);setHairStyle(S.hairStyle);applyProportions(v);setupBust(v);vrm=v;setOutfit(S.outfit,true);
   body.add(v.scene);v.update(0);
   const w=V();
   v.humanoid.getRawBoneNode('hips').getWorldPosition(w);hipsRest=w.y;
@@ -3459,7 +3790,9 @@ function enterPhoto(){
   if($('#bodyPanel').classList.contains('open'))setEditorOpen(false);
   document.body.classList.add('photo');photoHappy=true;photoPoseIdx=0;
   state='idle';stateUntil=elapsed+9999;path=[];
-  faceCamera(1,10);doReact('wave',9999);setDoing('拍照中');
+  // merged fix: shoot on open grass so arch/bushes never block her face
+  girl.position.set(.4,0,4.6);girl.rotation.y=0;
+  doReact('wave',9999);setDoing('拍照中');
   speak('拍照啦！擺好姿勢～');
   const a=girl.rotation.y+Math.PI,dist=innerWidth<=560?3.4:3.1;
   camAnim={t0:performance.now(),dur:700,fromPos:camera.position.clone(),fromTg:controls.target.clone(),
@@ -3745,9 +4078,17 @@ function tick(dt){
     camera.position.z+Math.cos(t*.37)*ga*.6);
   vrm.update(dt);
   const walkAmp=poseName==='walk'?2.4:1;
+  // merged hair physics (lite): spring-damper lag per lock, driven by
+  // wind + walking, settling back under gravity instead of rigid sway
   for(const s of hairSway){
-    s.m.rotation.x=Math.sin(t*1.35+s.phase)*s.amp*walkAmp;
-    s.m.rotation.z=Math.cos(t*1.1+s.phase*1.3)*s.amp*.7*walkAmp;
+    if(s.vx===undefined){s.vx=0;s.vz=0}
+    const tx=Math.sin(t*1.35+s.phase)*s.amp*walkAmp;
+    const tz=Math.cos(t*1.1+s.phase*1.3)*s.amp*.7*walkAmp;
+    const h=Math.min(dt,1/30); // substep clamp: spring stays stable on slow frames
+    s.vx+=((tx-s.m.rotation.x)*26-s.vx*7)*h;
+    s.vz+=((tz-s.m.rotation.z)*26-s.vz*7)*h;
+    s.m.rotation.x=clamp(s.m.rotation.x+s.vx*h,-.35,.35);
+    s.m.rotation.z=clamp(s.m.rotation.z+s.vz*h,-.35,.35);
   }
 
   /* ground / seat correction so feet and hips sit exactly right */
@@ -3826,7 +4167,7 @@ function loop(){
 window.__remake={
   get ready(){return !!vrm},get state(){return state},get bust(){return bustScale},setBust:(v)=>applyBust(v),girl,camera,controls,
   get body(){return{...bodyP}},setBody:(o)=>{Object.assign(bodyP,o);saveBody();applyBodyParams();syncBodyUI();applyStyle()},
-  setTime:(n)=>setTime(n,true),groundYAt,walkable,get save(){return JSON.parse(JSON.stringify(S))},outfitCount:OUTFITS.length,setOutfit:(id)=>setOutfit(id,true),openOutfits,setMixPiece,applyLook,currentLook,get favs(){return JSON.parse(JSON.stringify(S.favs))},sendChat,saveGame,startFishing,startFarm,startPick,enterPhoto,exitPhoto,takePhoto,setPattern,giveItem,get playMode(){return playMode},get fishPhase(){return fishPhase},castRod,reelIn,farmAction,pickAction,goTo:(x,z)=>goTo(V(x,0,z)),
+  setTime:(n)=>setTime(n,true),groundYAt,walkable,get save(){return JSON.parse(JSON.stringify(S))},outfitCount:OUTFITS.length,setOutfit:(id)=>setOutfit(id,true),openOutfits,setMixPiece,applyLook,currentLook,get favs(){return JSON.parse(JSON.stringify(S.favs))},sendChat,saveGame,startFishing,startFarm,startPick,enterPhoto,exitPhoto,takePhoto,setHairStyle,setLook:(l)=>{S.look=l;if(vrm)setLookOn(vrm,l);syncLookUI()},get look(){return S.look},get hairStyle(){return S.hairStyle},setPattern,giveItem,get playMode(){return playMode},get fishPhase(){return fishPhase},castRod,reelIn,farmAction,pickAction,goTo:(x,z)=>goTo(V(x,0,z)),
   setState:(s)=>{micro=null;microNext=1e9;react=null;
     if(s==='sit'){girl.position.copy(BENCH_POS);girl.rotation.y=BENCH.ry;state='sit';stateUntil=1e9}
     else if(s==='idle'){state='idle';stateUntil=1e9}
