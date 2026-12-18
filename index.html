@@ -179,6 +179,9 @@ try{const s=JSON.parse(localStorage.getItem(KEY)||'null');if(s&&typeof s.day==='
 if(!S.inv||typeof S.inv!=='object')S.inv={};if(!S.fishDex||typeof S.fishDex!=='object')S.fishDex={};
 if(!S.crop||typeof S.crop!=='object')S.crop={stage:0};if(!Array.isArray(S.favs))S.favs=[];
 if(!S.accMix||typeof S.accMix!=='object')S.accMix={bow:0,glasses:0,bag:0};
+/* 回到無小綠版相容：小綠期間存檔若停在小綠，還原小悠造型並清掉小綠欄位；其餘存檔/編輯器不動 */
+if(S.character==='xiaolv'&&S.charProfiles&&S.charProfiles.xiaoyou){const p=S.charProfiles.xiaoyou;if(typeof p.outfit==='string')S.outfit=p.outfit;S.mix=p.mix&&typeof p.mix==='object'?{...p.mix}:null;if(p.hairStyle)S.hairStyle=p.hairStyle;S.coatOff=!!p.coatOff;if(p.accMix&&typeof p.accMix==='object')S.accMix={...p.accMix};if(typeof p.acc==='boolean')S.acc=p.acc}
+delete S.character;delete S.charProfiles;
 const EDITOR_DEF={bust:110,height:50,waist:50,hip:50,leg:50,head:50,hair:0,eye:0,lip:0};
 if(!S.editor||typeof S.editor!=='object'){
  S.editor={...EDITOR_DEF,bust:Math.round(clamp(Number(S.bustScale)||1,.5,2.4)*100)};
@@ -2386,7 +2389,7 @@ function createBuiltInXiaoyou(){
   knitCtx:kx,knitTex,shirtMat,vestMat,vestTrimMat,shortsMat,beltMat,buckleMat,
   bagMat,bagTrimMat,hatMat,hatBandMat,flowerPinkMat,skinMat,spineTopMesh,
   shortsMeshes,skirtGroup,sleeveMeshes,vestMeshes,sailorCollarGroup,ribbonMeshes,hibiscusClip,hatGroup,bagGroup,bagStrap,
-  curveGroup,chestCore,legCurveMeshes,bustMeshes,bunnyEarsGroup,catEarsGroup,hairMat,hairHiMat,irisMat
+  curveGroup,chestCore,legCurveMeshes,bustMeshes,bunnyEarsGroup,catEarsGroup
  };
  applyOutfitToBuiltIn(outfitCtx,S.outfit);
 
@@ -4037,102 +4040,6 @@ edUI();
 const _mount1=mountCharacter;
 mountCharacter=function(v){_mount1(v);setTimeout(()=>{reshapeVRM();applyEditorStyle();edUI()},80)};
 if(TEST)window.__editor={openEditor,closeEditor,edUI,applyEditorStyle,get params(){return S.editor}};
-
-/* ----- 第二位人物：小綠（暫名，Kevin 未取名）-----
-   同一 VRM/內建模型染色：綠長髮、藍眼、粉色上衣、白長裙。
-   不是新 3D 模型；小悠原設定、編輯器體型與存檔不動，兩人造型分開記。 */
-const CHAR_CSS=`#charBar{position:fixed;left:50%;top:12px;transform:translateX(-50%);z-index:7;display:flex;gap:6px;padding:6px}
-#charBar button{min-height:48px;padding:0 16px;border:2px solid transparent;border-radius:14px;background:rgba(255,255,255,.55);font-weight:800;font-size:16px;cursor:pointer;white-space:nowrap}
-#charBar button.on{background:var(--sea);color:#fff;border-color:#fff;box-shadow:0 4px 14px rgba(0,0,0,.25)}
-#charBar button[data-char=xiaolv].on{background:#2e9e5b}
-body.sheet-open #charBar{display:none!important}
-@media(max-width:600px){#charBar{top:auto;bottom:calc(198px + env(safe-area-inset-bottom));left:50%}#charBar button{min-height:46px;padding:0 13px;font-size:15px}#focusBtn{bottom:calc(258px + env(safe-area-inset-bottom))!important}#edBtn{bottom:calc(258px + env(safe-area-inset-bottom))!important}}`;
-const _cs=document.createElement('style');_cs.textContent=CHAR_CSS;document.head.appendChild(_cs);
-const charBar=document.createElement('div');charBar.id='charBar';charBar.className='pn';
-charBar.innerHTML=`<button type="button" data-char="xiaoyou">🌸 小悠</button><button type="button" data-char="xiaolv">💚 小綠（暫名）</button>`;
-document.body.appendChild(charBar);
-if(S.character!=='xiaolv')S.character='xiaoyou';
-if(!S.charProfiles||typeof S.charProfiles!=='object')S.charProfiles={};
-// 修重疊遷移：舊版配件兩人共用，第一次切換前把現有配件歸給小悠、小綠從無配件開始；
-// 小綠舊預設 sundress 是短裙，改成長裙 yukata（只改完全等於舊預設的存檔，不動玩家自選造型）
-if(S.charProfiles.xiaoyou&&!S.charProfiles.xiaoyou.accMix)S.charProfiles.xiaoyou.accMix={...(S.accMix||{})};
-if(S.charProfiles.xiaolv&&!S.charProfiles.xiaolv.accMix)S.charProfiles.xiaolv.accMix={bow:0,glasses:0,bag:0};
-if(S.charProfiles.xiaolv&&S.charProfiles.xiaolv.outfit==='sundress'&&S.charProfiles.xiaolv.mix&&S.charProfiles.xiaolv.mix.top==='#f27fa5')S.charProfiles.xiaolv.outfit='yukata';
-const charName=()=>S.character==='xiaolv'?'小綠':(S.name||'小悠');
-function syncCharUI(){
- charBar.querySelectorAll('button').forEach(b=>b.classList.toggle('on',b.dataset.char===S.character));
- $('#nm').textContent=charName();
- document.querySelectorAll('.hn').forEach(e=>e.textContent=charName());
- const fb=$('#focusBtn');if(fb){fb.textContent='◎ 回到'+charName();fb.setAttribute('aria-label','回到'+charName())}
-}
-function tintCharVRM(){
- // 小綠專屬染色＋隱藏小悠草帽；呼叫前須先 applyEditorStyle 還原編輯器髮/眼色
- vrm.scene.traverse(o=>{if(!o.isMesh)return;
-  const ms=o.userData._toonMats?[...(Array.isArray(o.userData._toonMats)?o.userData._toonMats:[o.userData._toonMats]),
-   ...(Array.isArray(o.userData._realMats)?o.userData._realMats:[o.userData._realMats])]:(Array.isArray(o.material)?o.material:[o.material]);
-  let isHat=false;
-  for(const m of ms){if(!m)continue;const n=m.name||'';
-   if(/^Xiaoyou|Hat|Accessory/i.test(n))isHat=true;
-   if(!m.color)continue;
-   if(/Hair_00_HAIR/i.test(n))m.color.setRGB(.25,1.7,.55);
-   if(/EyeIris/i.test(n))m.color.setRGB(.45,.8,1.9)}
-  if(isHat)o.visible=false;
-  if(o.material&&o.material.userData&&o.material.userData._ribbonBase){
-   const b=o.material.userData._ribbonBase;o.material.color.setRGB(b.r*.3,b.g*1.9,b.b*.6)}});
- if(vrm.scene.userData.hibiscusGroup)vrm.scene.userData.hibiscusGroup.visible=true;
-}
-function applyCharStyle(){
- if(!vrm)return;
- if(vrm.isBuiltIn){
-  // 內建模型髮/眼色兩邊都明寫：切回小悠必須還原黑髮，不能只染小綠不還原（重疊主因）
-  const lv=S.character==='xiaolv';
-  if(outfitCtx){
-   if(outfitCtx.hairMat)outfitCtx.hairMat.color.setHex(lv?0x1f9e4d:0x17181c);
-   if(outfitCtx.hairHiMat)outfitCtx.hairHiMat.color.setHex(lv?0x7fe0a0:0x454b59);
-   if(outfitCtx.irisMat)outfitCtx.irisMat.color.setHex(lv?0x2a6fd6:0x33200f);
-   if(lv){outfitCtx.shirtMat.color.setHex(0xf27fa5);outfitCtx.vestMat.color.setHex(0xf27fa5);
-    outfitCtx.shortsMat.color.setHex(0xffffff);outfitCtx.hatGroup.visible=false;outfitCtx.hibiscusClip.visible=true}
-  }
-  return;
- }
- try{_applyEditorStyle0()}catch(e){}
- if(S.character==='xiaolv')tintCharVRM();
-}
-function applyCharOutfit(){
- if(vrm&&vrm.isBuiltIn&&outfitCtx)applyOutfitToBuiltIn(outfitCtx,S.outfit);
- else if(vrm&&!vrm.isBuiltIn){applyMix()}
- if(vrm)setHairStyleOn(vrm,S.hairStyle||'long');
- applyCharStyle();syncOutfitUI();if(window.__mixUI)__mixUI();
-}
-function switchChar(id){
- if(id===S.character){syncCharUI();return}
- S.charProfiles[S.character]={outfit:S.outfit,mix:S.mix?{...S.mix}:null,hairStyle:S.hairStyle||'long',coatOff:!!S.coatOff,accMix:{...(S.accMix||{})},acc:S.acc!==false};
- S.character=id;
- const p=S.charProfiles[id]||(id==='xiaolv'
-  ?{outfit:'yukata',mix:{top:'#f27fa5',bottom:'#ffffff'},hairStyle:'long',coatOff:false,accMix:{bow:0,glasses:0,bag:0},acc:true}
-  :{outfit:S.outfit,mix:S.mix,hairStyle:S.hairStyle||'long',coatOff:!!S.coatOff,accMix:{...(S.accMix||{})},acc:S.acc!==false});
- S.outfit=p.outfit;S.mix=p.mix?{...p.mix}:null;S.hairStyle=p.hairStyle||'long';S.coatOff=!!p.coatOff;
- S.accMix=p.accMix?{...p.accMix}:(id==='xiaolv'?{bow:0,glasses:0,bag:0}:{...(S.accMix||{})});
- S.acc=p.acc!==false;
- // 失效上一位還沒載完的非同步貼圖，避免舊造型晚到疊在新角色身上
- if(vrm&&!vrm.isBuiltIn){const ud=vrm.scene.userData;ud.mixTopReq=(ud.mixTopReq||0)+1;ud.outfitReq='__switch__'}
- save();syncCharUI();syncHairUI();applyCharOutfit();
- speak(id==='xiaolv'?'嗨～我是小綠，暫時這樣叫我喔！綠頭髮粉上衣，好看嗎？':'我回來了！小悠還是原來的小悠喔～');
- doReact('wave','happy',2600);
- toast(id==='xiaolv'?'💚 切換到小綠（暫名）':'🌸 切換回小悠');
-}
-charBar.querySelectorAll('button').forEach(b=>b.addEventListener('click',()=>switchChar(b.dataset.char)));
-const _mount2=mountCharacter;
-mountCharacter=function(v){_mount2(v);setTimeout(()=>{syncCharUI();applyCharOutfit()},140)};
-const _setOutfit0=setOutfit;
-setOutfit=function(id){_setOutfit0(id);setTimeout(applyCharStyle,60)};
-// 編輯器改髮/眼色、自由搭配重套造型後，小綠身分染色與藏帽要跟著重套，不能露出小悠造型
-const _applyEditorStyle0=applyEditorStyle;
-applyEditorStyle=function(){_applyEditorStyle0();if(S.character==='xiaolv'&&vrm&&!vrm.isBuiltIn)tintCharVRM()};
-const _applyMix0=applyMix;
-applyMix=function(){_applyMix0();if(S.character==='xiaolv'&&vrm&&!vrm.isBuiltIn)tintCharVRM()};
-syncCharUI();
-if(TEST)window.__char={switchChar,applyCharStyle,applyCharOutfit,get current(){return S.character}};
 
 /* ---------- boot ---------- */
 const pg=$('#pg i'),pgt=$('#pgt');
